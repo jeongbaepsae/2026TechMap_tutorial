@@ -14,25 +14,22 @@ struct DiceResultsView: View {
     private let diceCount = 5
 
     var body: some View {
-        VStack(spacing: 16) {
+        VStack(spacing: 10) {
             header
             diceRow
-            Divider()
             footer
         }
-        .padding(20)
-        .frame(width: 420)
-        .glassBackgroundEffect()
+
     }
 
     private var header: some View {
         HStack {
-            Text("Dice")
+            Text("주사위")
                 .font(.headline)
 
             Spacer()
 
-            Text("Roll \(rollCount) / \(maximumRollCount)")
+            Text("굴림 \(rollCount) / \(maximumRollCount)")
                 .font(.subheadline)
                 .fontWeight(.semibold)
                 .monospacedDigit()
@@ -51,7 +48,7 @@ struct DiceResultsView: View {
     private var footer: some View {
         VStack(spacing: 10) {
             HStack {
-                Text("Total")
+                Text("합계")
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
 
@@ -63,9 +60,13 @@ struct DiceResultsView: View {
                     .monospacedDigit()
             }
 
+            if canSelectDice {
+                Text("주사위를 탭하면 고정 · 다시 탭하면 해제")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
             if shouldShowScoreGuide {
                 Label(
-                    "Choose a score category",
+                    "점수판에서 기록할 항목을 선택하세요",
                     systemImage: "list.bullet.clipboard"
                 )
                 .font(.caption)
@@ -93,9 +94,11 @@ struct DiceResultsView: View {
                 }
             }
             .frame(width: 56, height: 56)
-            .contentShape(.rect)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(YachtTileButtonStyle(
+            fill: isHeld ? Color.accentColor.opacity(0.16) : Color.white.opacity(0.08),
+            border: isHeld ? Color.accentColor.opacity(0.7) : Color.white.opacity(0.16)
+        ))
         .disabled(
             !canSelectDice ||
             value == nil ||
@@ -117,7 +120,7 @@ struct DiceResultsView: View {
             .foregroundStyle(.white)
             .padding(5)
             .background(Color.accentColor, in: Circle())
-            .offset(x: 4, y: -4)
+            .padding(3)
     }
 
     private var totalScoreText: String {

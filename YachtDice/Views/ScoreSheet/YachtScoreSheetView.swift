@@ -7,6 +7,8 @@ struct YachtScoreSheetView: View {
     let onSelectCategory: (YachtCategory) -> Void
     let onStartNewGame: () -> Void
 
+    @State private var showingRestartConfirmation = false
+
     private var upperCategories: [YachtCategory] {
         YachtCategory.allCases.filter { $0.section == .upper }
     }
@@ -18,6 +20,18 @@ struct YachtScoreSheetView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             header
+            if showingRestartConfirmation {
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("현재 점수와 주사위를 초기화할까요?").font(.subheadline)
+                    HStack {
+                        Button("계속하기") { showingRestartConfirmation = false }
+                        Button("새 게임 시작", role: .destructive) {
+                            showingRestartConfirmation = false
+                            onStartNewGame()
+                        }
+                    }
+                }
+            }
 
             HStack(alignment: .top, spacing: 20) {
                 numbersSection
@@ -60,6 +74,16 @@ struct YachtScoreSheetView: View {
                 .fontWeight(.semibold)
                 .monospacedDigit()
                 .foregroundStyle(.secondary)
+
+            Button {
+                if scoreSheet.isComplete {
+                    onStartNewGame()
+                } else {
+                    showingRestartConfirmation = true
+                }
+            } label: {
+                Label("New Game", systemImage: "arrow.counterclockwise")
+            }
         }
     }
 
@@ -126,15 +150,6 @@ struct YachtScoreSheetView: View {
                 .font(.title3)
                 .fontWeight(.bold)
                 .monospacedDigit()
-
-            Button {
-                onStartNewGame()
-            } label: {
-                Label(
-                    "Start New Game",
-                    systemImage: "arrow.counterclockwise"
-                )
-            }
         }
         .frame(maxWidth: .infinity)
         .padding(.top, 4)

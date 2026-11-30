@@ -11,5 +11,7 @@
 		<key>UISceneConfigurations</key>
 		<dict/>
 	</dict>
+	<key>NSHandsTrackingUsageDescription</key>
+	<string>가상 주사위 통을 손으로 움켜쥐고 흔드는 동작을 인식하기 위해 손 추적을 사용합니다.</string>
 </dict>
 </plist>

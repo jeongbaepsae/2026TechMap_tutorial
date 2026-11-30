@@ -63,6 +63,12 @@ final class YachtGame {
         tableObserver = observer
         observer.game = self
 
+        #if DEBUG
+        // Launch with `-HotSeatPlayers 2` (Scheme > Run > Arguments) to start in hot-seat mode.
+        let launchPlayers = UserDefaults.standard.integer(forKey: "HotSeatPlayers")
+        hotSeatPlayerCount = min(max(launchPlayers, 1), YachtCounters.seatCount)
+        #endif
+
         tabletopGame.claimAnySeat()
         refresh()
 
@@ -93,8 +99,39 @@ final class YachtGame {
     }
 
     func playerName(forSeat seat: Int) -> String {
-        seat == localSeat ? "You" : "Player \(seat + 1)"
+        seat == localSeat && !isHotSeat ? "You" : "Player \(seat + 1)"
     }
+
+    // MARK: - Hot-seat test (Debug builds only)
+
+    // One device plays every seat in turn, so turn order, per-player score
+    // sheets, and the game-over screen can be tested without a second Vision Pro.
+    // Nothing goes over the network for the extra players.
+    private(set) var hotSeatPlayerCount = 1
+    // True while the pretend players are actually seated.
+    private(set) var isHotSeat = false
+
+    #if DEBUG
+    func setHotSeatPlayerCount(_ count: Int) {
+        guard !isRolling else {
+            return
+        }
+        hotSeatPlayerCount = min(max(count, 1), YachtCounters.seatCount)
+        refresh()
+        startNewGame()
+    }
+
+    // Seats the pretend players and lets this device act for whoever's turn it is.
+    // Turned off while a real SharePlay session has other people at the table.
+    private func applyHotSeat() {
+        isHotSeat = hotSeatPlayerCount > 1 && occupiedSeats.count <= 1
+        guard isHotSeat else {
+            return
+        }
+        occupiedSeats = Array(0..<hotSeatPlayerCount)
+        localSeat = turnSeat.flatMap { occupiedSeats.contains($0) ? $0 : nil } ?? occupiedSeats.first
+    }
+    #endif
 
     // MARK: - Turn state
 
@@ -264,6 +301,10 @@ final class YachtGame {
             .sorted()
         localSeat = snapshot.seat(of: PlayerSeat.self, for: tabletopGame.localPlayer)?.0.id.rawValue
         turnSeat = snapshot.turn.first?.rawValue
+
+        #if DEBUG
+        applyHotSeat()
+        #endif
 
         var sheets: [Int: YachtScoreSheet] = [:]
         for seat in 0..<YachtCounters.seatCount {

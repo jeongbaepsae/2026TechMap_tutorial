@@ -37,6 +37,8 @@ struct DiceResultsView: View {
                     .font(.subheadline)
                     .fontWeight(.semibold)
                     .foregroundStyle(Color.accentColor)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
             }
 
             Spacer()
@@ -45,7 +47,14 @@ struct DiceResultsView: View {
                 item: YachtDiceActivity(),
                 preview: SharePreview("Yacht Dice")
             ) {
-                Label("SharePlay", systemImage: "shareplay")
+                // Icon only once a turn label is showing, so the header stays on one line.
+                if turnTitle == nil {
+                    Label("SharePlay", systemImage: "shareplay")
+                        .lineLimit(1)
+                } else {
+                    Image(systemName: "shareplay")
+                        .accessibilityLabel("SharePlay")
+                }
             }
             .font(.subheadline)
 

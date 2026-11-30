@@ -95,13 +95,28 @@ struct ContentView: View {
                 }
             )
         }
+        #if DEBUG
+        .ornament(
+            attachmentAnchor: .scene(.top),
+            contentAlignment: .bottom
+        ) {
+            HotSeatTestView(
+                playerCount: game.hotSeatPlayerCount,
+                isEnabled: !game.isRolling,
+                onSelect: { count in
+                    pickedSeat = nil
+                    game.setHotSeatPlayerCount(count)
+                }
+            )
+        }
+        #endif
     }
 
     private var turnTitle: String? {
         guard game.isMultiplayer, !game.isGameFinished, let turnSeat = game.turnSeat else {
             return nil
         }
-        return game.isLocalTurn ? "Your turn" : "\(game.playerName(forSeat: turnSeat))'s turn"
+        return game.isLocalTurn && !game.isHotSeat ? "Your turn" : "\(game.playerName(forSeat: turnSeat))'s turn"
     }
 
     private var finishMessage: String {
@@ -113,7 +128,7 @@ struct ContentView: View {
         if winners.count > 1 {
             return "Tie at \(best)!"
         }
-        if winners.first == game.localSeat {
+        if winners.first == game.localSeat && !game.isHotSeat {
             return "You win with \(best)!"
         }
         return "\(winners.first.map { game.playerName(forSeat: $0) } ?? "") wins with \(best)"

@@ -62,6 +62,8 @@ This is an independent Yacht Dice app, but its initial TabletopKit equipment set
 
 Apple-derived source files retain attribution comments and remain subject to the Apple Sample Code License.
 
+The die model (`dice/D6.usdz`), the dice cup, and the dice tray were modeled in Blender for this project and are not assets from the Apple sample. Their sources are in `Design/blender/`.
+
 - Apple sample: https://developer.apple.com/documentation/tabletopkit/simulating-dice-rolls-as-a-component-for-your-game
 - Apple Sample Code License: https://developer.apple.com/support/downloads/terms/apple-sample-code/Apple-Sample-Code-License.pdf
 

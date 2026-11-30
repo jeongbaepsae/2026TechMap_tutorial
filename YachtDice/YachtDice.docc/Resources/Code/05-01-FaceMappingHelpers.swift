@@ -30,9 +30,9 @@ protocol TossableFaceMap {
 // This mapping matches the orientation of the D6.usdz included with the tutorial.
 let cubeFaceMap: FaceMap<TossableRepresentation.CubeFace> = [
     .a: 1,
-    .b: 2,
+    .b: 5,
     .c: 3,
     .d: 4,
-    .e: 5,
+    .e: 2,
     .f: 6
 ]

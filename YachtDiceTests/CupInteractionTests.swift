@@ -87,7 +87,7 @@ final class CupInteractionTests: XCTestCase {
     }
 
     func testIntentionalReleaseAndTrackingInterruptionAreDifferent() {
-        let game = YachtGame()
+        let game = makeReadyGame()
         game.cupInputSource = .hand
         game.handCupSample = .init(pose: .identity, time: 42, isGripping: true)
         game.releaseHandCup()
@@ -98,8 +98,9 @@ final class CupInteractionTests: XCTestCase {
     }
 
     func testAutomaticHandoffKeepsLockAndRestartInvalidatesContinuation() async {
-        let game = YachtGame()
+        let game = makeReadyGame()
         XCTAssertTrue(game.beginSystemCupRoll(for: .init(80)))
+        settleGame(game)
         game.updateCupProgress(for: .init(80), shakes: 3, overBoard: true)
         XCTAssertTrue(game.continueCupPour(after: .init(80), from: .identity))
         XCTAssertTrue(game.isRolling)
@@ -108,8 +109,10 @@ final class CupInteractionTests: XCTestCase {
         XCTAssertFalse(game.canCommitScore)
         XCTAssertFalse(game.beginSystemCupRoll(for: .init(81)))
         game.finishRoll(for: .init(80))
+        settleGame(game)
         XCTAssertEqual(game.rollCount, 0)
         game.startNewGame()
+        settleGame(game)
         try? await Task.sleep(for: .milliseconds(80))
         XCTAssertTrue(game.canStartRoll)
         XCTAssertNil(game.consumeAutomaticPourPose())
@@ -117,16 +120,21 @@ final class CupInteractionTests: XCTestCase {
     }
 
     func testAutomaticHandoffConsumesPoseOnceAndCommitsOneRoll() {
-        let game = YachtGame()
+        let game = makeReadyGame()
         XCTAssertTrue(game.beginSystemCupRoll(for: .init(80)))
+        settleGame(game)
         game.updateCupProgress(for: .init(80), shakes: 3, overBoard: true)
         XCTAssertTrue(game.continueCupPour(after: .init(80), from: .identity))
         XCTAssertTrue(game.beginCupRoll(for: .init(81)))
+        settleGame(game)
         XCTAssertNotNil(game.consumeAutomaticPourPose())
         XCTAssertNil(game.consumeAutomaticPourPose())
         game.finishRoll(for: .init(81))
+        settleGame(game)
         game.finishRoll(for: .init(81))
+        settleGame(game)
         game.finishRoll(for: .init(80))
+        settleGame(game)
         XCTAssertEqual(game.rollCount, 1)
         XCTAssertTrue(game.canCommitScore)
     }
@@ -139,28 +147,37 @@ final class CupInteractionTests: XCTestCase {
     }
 
     func testCupUsesSharedRollLockAndPreservesHeldDice() {
-        let game = YachtGame()
+        let game = makeReadyGame()
         XCTAssertTrue(game.beginRoll(for: .init(1), controlling: game.dice[0]))
+        settleGame(game)
         game.finishRoll(for: .init(1))
+        settleGame(game)
         game.toggleHold(at: 0)
+        settleGame(game)
         XCTAssertTrue(game.beginCupRoll(for: .init(2)))
+        settleGame(game)
         XCTAssertEqual(game.rollableDice.count, 4)
         XCTAssertFalse(game.rollableDice.contains(where: { $0.id == game.dice[0].id }))
         XCTAssertFalse(game.beginRoll(for: .init(3), controlling: game.dice[1]))
         game.cancelRoll(for: .init(3))
+        settleGame(game)
         XCTAssertTrue(game.ownsRoll(.init(2)))
         XCTAssertFalse(game.canCommitScore)
         game.finishRoll(for: .init(2))
+        settleGame(game)
         game.finishRoll(for: .init(2))
+        settleGame(game)
         XCTAssertEqual(game.rollCount, 2)
         XCTAssertTrue(game.isHeld(game.dice[0]))
     }
 
     func testCancellingLoadedCupDoesNotConsumeRoll() {
-        let game = YachtGame()
+        let game = makeReadyGame()
         XCTAssertTrue(game.beginCupRoll(for: .init(1)))
+        settleGame(game)
         game.updateCupProgress(for: .init(1), shakes: 3, overBoard: true)
         game.cancelRoll(for: .init(1))
+        settleGame(game)
         XCTAssertEqual(game.rollCount, 0)
         XCTAssertEqual(game.cupPhase, .idle)
         XCTAssertEqual(game.cupShakeCount, 0)
@@ -168,12 +185,15 @@ final class CupInteractionTests: XCTestCase {
     }
 
     func testRestartClearsCupAndRejectsOldOutcomes() {
-        let game = YachtGame()
+        let game = makeReadyGame()
         XCTAssertTrue(game.beginCupRoll(for: .init(1)))
+        settleGame(game)
         game.updateCupProgress(for: .init(1), shakes: 3, overBoard: true)
         game.markCupPouring(for: .init(1))
         game.startNewGame()
+        settleGame(game)
         game.finishRoll(for: .init(1))
+        settleGame(game)
         game.updateCupProgress(for: .init(1), shakes: 3, overBoard: true)
         XCTAssertEqual(game.rollCount, 0)
         XCTAssertEqual(game.cupPhase, .idle)
@@ -182,15 +202,21 @@ final class CupInteractionTests: XCTestCase {
     }
 
     func testCupRejectsAllHeldAndFourthRoll() {
-        let game = YachtGame()
+        let game = makeReadyGame()
         XCTAssertTrue(game.beginRoll(for: .init(1), controlling: game.dice[0]))
+        settleGame(game)
         game.finishRoll(for: .init(1))
+        settleGame(game)
         for index in 0..<5 { game.toggleHold(at: index) }
+        settleGame(game)
         XCTAssertFalse(game.beginCupRoll(for: .init(2)))
         for index in 0..<5 { game.toggleHold(at: index) }
+        settleGame(game)
         for id in 2...3 {
             XCTAssertTrue(game.beginCupRoll(for: .init(id)))
+            settleGame(game)
             game.finishRoll(for: .init(id))
+            settleGame(game)
         }
         XCTAssertFalse(game.beginCupRoll(for: .init(4)))
         XCTAssertEqual(game.rollCount, 3)

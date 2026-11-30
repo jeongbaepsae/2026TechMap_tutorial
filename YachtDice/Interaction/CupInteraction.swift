@@ -191,7 +191,7 @@ final class CupInteraction: TabletopInteraction.Delegate {
             guard game.ownsRoll(interaction.value.id) else { return }
             if didToss && receivedOutcomes.count == dice.count {
                 game.finishRoll(for: interaction.value.id)
-                log("FINISHED rolls=\(game.rollCount) dice=\(game.lastRollResults)")
+                log("FINISHED completion=submitted")
             } else if isSystemInput && motion.release() {
                 // The final gesture callback can skip an ended-gesture update.
                 _ = game.continueCupPour(after: interaction.value.id, from: lastPose)

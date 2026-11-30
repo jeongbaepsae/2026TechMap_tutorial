@@ -6,10 +6,12 @@ import RealityKit
 @MainActor
 final class HoldRackTests: XCTestCase {
     private func readyGame() -> YachtGame {
-        let game = YachtGame()
+        let game = makeReadyGame()
         game.tabletopGame.update(deltaTime: 1.0 / 60)
         XCTAssertTrue(game.beginRoll(for: .init(1), controlling: game.dice[0]))
+        settleGame(game)
         game.finishRoll(for: .init(1))
+        settleGame(game)
         return game
     }
 
@@ -19,6 +21,7 @@ final class HoldRackTests: XCTestCase {
         var original = die.initialState
         game.tabletopGame.withCurrentSnapshot { original = $0.state(for: die) }
         game.toggleHold(at: 0)
+        settleGame(game)
         game.tabletopGame.update(deltaTime: 1.0 / 60)
         game.tabletopGame.withCurrentSnapshot {
             XCTAssertEqual($0.state(for: die).parentID, .holdRackID)
@@ -26,6 +29,7 @@ final class HoldRackTests: XCTestCase {
         }
         XCTAssertFalse(game.rollableDice.contains { $0.id == die.id })
         game.toggleHold(at: 0)
+        settleGame(game)
         game.tabletopGame.update(deltaTime: 1.0 / 60)
         game.tabletopGame.withCurrentSnapshot {
             let restored = $0.state(for: die)
@@ -43,10 +47,12 @@ final class HoldRackTests: XCTestCase {
         die.entity.addChild(meshHit)
         let results = game.lastRollResults
         game.toggleHold(tappedEntity: meshHit)
+        settleGame(game)
         game.tabletopGame.update(deltaTime: 1.0 / 60)
         XCTAssertTrue(game.isHeld(die))
         game.tabletopGame.withCurrentSnapshot { XCTAssertEqual($0.state(for: die).parentID, .holdRackID) }
         game.toggleHold(tappedEntity: meshHit)
+        settleGame(game)
         game.tabletopGame.update(deltaTime: 1.0 / 60)
         XCTAssertFalse(game.isHeld(die))
         game.tabletopGame.withCurrentSnapshot { XCTAssertEqual($0.state(for: die).parentID, .tableID) }
@@ -57,9 +63,12 @@ final class HoldRackTests: XCTestCase {
     func testDieTapsIgnoreOtherEquipmentAndActiveRolls() {
         let game = readyGame()
         game.toggleHold(tappedEntity: game.cup.entity)
+        settleGame(game)
         XCTAssertTrue(game.heldDieIDs.isEmpty)
         XCTAssertTrue(game.beginCupRoll(for: .init(2)))
+        settleGame(game)
         game.toggleHold(tappedEntity: game.dice[0].entity)
+        settleGame(game)
         XCTAssertTrue(game.heldDieIDs.isEmpty)
         XCTAssertTrue(game.ownsRoll(.init(2)))
     }
@@ -67,6 +76,7 @@ final class HoldRackTests: XCTestCase {
     func testFiveHoldsHaveDistinctPocketsAndScoreCommitReturnsThem() {
         let game = readyGame()
         for index in 0..<5 { game.toggleHold(at: index) }
+        settleGame(game)
         game.tabletopGame.update(deltaTime: 1.0 / 60)
         XCTAssertEqual(Set(game.dice.map { HoldRack.slotX(for: $0.id) }).count, 5)
         XCTAssertFalse(game.canStartRoll)
@@ -74,6 +84,7 @@ final class HoldRackTests: XCTestCase {
             for die in game.dice { XCTAssertEqual($0.state(for: die).parentID, .holdRackID) }
         }
         XCTAssertTrue(game.commitScore(for: .choice))
+        settleGame(game)
         game.tabletopGame.update(deltaTime: 1.0 / 60)
         game.tabletopGame.withCurrentSnapshot {
             for die in game.dice { XCTAssertEqual($0.state(for: die).parentID, .tableID) }
@@ -87,8 +98,10 @@ final class HoldRackTests: XCTestCase {
         game.tabletopGame.addAction(.updateEquipment(die, pose: .init(position: .init(x: 0.03, z: 0.025), rotation: .zero)))
         game.tabletopGame.update(deltaTime: 1.0 / 60)
         game.toggleHold(at: 0)
+        settleGame(game)
         game.tabletopGame.update(deltaTime: 1.0 / 60)
         game.startNewGame()
+        settleGame(game)
         game.tabletopGame.update(deltaTime: 1.0 / 60)
         game.tabletopGame.withCurrentSnapshot {
             XCTAssertEqual($0.state(for: die).parentID, .tableID)

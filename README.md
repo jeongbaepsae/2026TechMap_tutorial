@@ -1,6 +1,6 @@
 # YachtDice
 
-A single-player Yacht Dice game for visionOS built with SwiftUI, RealityKit, and TabletopKit.
+A solo and SharePlay Yacht Dice game for visionOS built with SwiftUI, RealityKit, and TabletopKit.
 
 This repository also contains a DocC tutorial collection that teaches TabletopKit fundamentals by building the game step by step.
 
@@ -58,7 +58,7 @@ The generated site is written to `.docc-build/site`.
 
 ## Compact tray and hand-grab cup
 
-The game uses the delivered `yacht/yacht_cup`, `yacht/yacht_tray`, and `yacht/yacht_die` USDZ assets. The cup/die retain their authored metre scale (about 9.5 cm high / 2 cm dice). The tray is 22.5 cm wide: horizontal scale 1.25, original vertical scale. Its system-blue felt is aligned to y = 0; the five modeled pockets face away from the player. The cup starts beside the tray.
+The game uses the delivered `yacht/yacht_cup`, `yacht/yacht_tray`, and `dice/D6` USDZ assets. The cup/die retain their authored metre scale (about 9.5 cm high / 2 cm dice). The tray is 22.5 cm wide: horizontal scale 1.25, original vertical scale. Its system-blue felt is aligned to y = 0; the five modeled pockets face away from the player. The cup starts beside the tray.
 
 - Tap a 3D die on the tray or in a pocket, or select it in the results panel, to toggle holding. Direct die pickup/toss interactions are disabled; rolling uses the cup. It moves to its own pocket, preserving its face and score. Selecting it again restores its previous table pose. Held dice stay in their pockets during rerolls. Recording a score or restarting empties the pockets.
 - Choose **손으로 잡기** and allow hand tracking. The board stays in its volumetric window; the mixed immersive space only supplies ARKit tracking. There is always exactly one TabletopKit renderer. All score controls remain in the volume. Restart uses inline confirmation buttons rather than a modal presentation.
@@ -81,13 +81,15 @@ Run **Product > Test** using the shared `YachtDice` scheme. Debug launch argumen
 
 Implementation: `HandCupController.swift` / `HandGrasp.swift` (tracking, transforms, grip), `CupMotionTracker.swift` / `CupInteraction.swift` (shake and pour), `HoldRack.swift` (pocket layout), `RoundTabletop.swift` (model scale and playing area). `NSHandsTrackingUsageDescription` declares the hand permission.
 
-Diagnostics: `CUP_DEMO_FINISHED` confirms a completed simulated roll. Telemetry/network/MaterialX system warnings alone do not identify an interaction failure. The previous `Presentations are not currently supported in Immersive contexts` warning came from presenting UI in immersive attachments; those attachments and the modal restart dialog have been removed.
+Diagnostics: `CUP_DEMO_FINISHED completion=submitted` indicates physics finished and queued the shared completion. `ROLL_CONFIRMED` reports the committed roll count and dice values. Telemetry/network/MaterialX system warnings alone do not identify an interaction failure. The previous `Presentations are not currently supported in Immersive contexts` warning came from presenting UI in immersive attachments; those attachments and the modal restart dialog have been removed.
 
 ## Sample code attribution
 
 This is an independent Yacht Dice app, but its initial TabletopKit equipment setup, toss interaction, and face-mapping structure were adapted in part from Apple’s sample **“Simulating dice rolls as a component for your game.”** The Yacht rules, hold mechanic, scoring system, bonus calculation, game flow, and game UI were implemented for this project.
 
 Apple-derived source files retain attribution comments and remain subject to the Apple Sample Code License.
+
+The die model (`dice/D6.usdz`), the dice cup, and the dice tray were modeled in Blender for this project and are not assets from the Apple sample. Their sources are in `Design/blender/`.
 
 - Apple sample: https://developer.apple.com/documentation/tabletopkit/simulating-dice-rolls-as-a-component-for-your-game
 - Apple Sample Code License: https://developer.apple.com/support/downloads/terms/apple-sample-code/Apple-Sample-Code-License.pdf
@@ -118,4 +120,15 @@ Both imported `Red_Felt` materials (tray and cup lining) use `UIColor.systemBlue
 
 References: https://developer.apple.com/documentation/swiftui/scene/defaultwindowplacement(_:) and https://developer.apple.com/documentation/swiftui/scene/restorationbehavior(_:)
 
-The bottom result/control ornament leaves 80 pt of transparent space above its glass, reserving the bottom-front edge for the system move/close controls. The game scene requests visible system overlays. The spacer is outside the glass and hit regions; the game model root is unchanged.
+The bottom result/control ornament anchors its bottom edge to `.scene(.bottomFront)` with `contentAlignment: .bottom`. A 16 pt bottom inset outside the glass separates it from the system window controls. The game scene requests visible system overlays; the game model root is unchanged.
+
+
+## SharePlay integration
+
+Use the SharePlay button in the results panel to share the game. Up to four seated players take turns, each with a separate score sheet. Only the current player can grab the cup, hold dice, or record a score. Recording a score releases the held dice and advances to the next unfinished player.
+
+Roll ownership, roll count, holds, scores, and restart generation are TabletopKit shared state. Cup pickup waits for queued hold changes before loading dice. Custom actions update both the hold mask and equipment parent, so other participants see the same pocket layout. Restart invalidates old roll completions; leaving hand mode on a spectator device does not cancel the current player's roll. If the active player leaves, the remaining players recover the turn and release its roll lock. This integration uses TabletopKit game version 1; all participants need the same app build.
+
+Debug builds provide a hot-seat player selector for local turn testing. `--shareplay-smoke` exercises two local players through real cup physics, holding, separate scoring, and return of the turn. This is not a network SharePlay test. The existing `--cup-release-demo` and `--cup-handoff-demo` cover release and automatic-pour handoff.
+
+Before an exhibition or distribution, use two Vision Pro devices and FaceTime to verify invitation/joining, remote cup/dice movement, hold/release, scores and turn changes, restart during a roll, participant departure, and rejoining. Physical hand tracking and network session behavior cannot be certified by the Simulator/hot-seat checks.

@@ -41,26 +41,15 @@ protocol TossableFaceMap {
 
 // The dice mappings that the game uses.
 //
-// The assets in the sample are made to match the order of the faces in the enum,
-// using standard die face positioning, so the mapping is trivial. However,
-// `D8_customFaces` has some more arbitrary face values.
+// Each value is the pip count on the face of dice/D6.usdz that TabletopKit calls
+// .a (+Y), .b (+Z), .c (+X), .d (-X), .e (-Z) and .f (-Y). Swapping in a different
+// die model means checking these against that model's face layout.
 //
 // Other games might have more interesting mappings, for example:
 // - different order of the faces
 // - non-standard faces (D4 with faces 10, 20, 42, 1000, or "dragon face", "firework face" etc)
 
 let cubeFaceMap: FaceMap<TossableRepresentation.CubeFace> = [
-    .a: 1,
-    .b: 2,
-    .c: 3,
-    .d: 4,
-    .e: 5,
-    .f: 6
-]
-
-// yacht/yacht_die.usdz is the mirror image of dice/D6.usdz: its 5 faces local +Z
-// (TabletopKit's .b) and its 2 faces local -Z (.e), so those two values swap.
-let yachtDieFaceMap: FaceMap<TossableRepresentation.CubeFace> = [
     .a: 1,
     .b: 5,
     .c: 3,

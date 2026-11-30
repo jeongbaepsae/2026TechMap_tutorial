@@ -5,14 +5,18 @@ import TabletopKit
 @MainActor
 final class YachtGameTests: XCTestCase {
     func testRejectedInteractionCannotUnlockAnActiveRoll() {
-        let game = YachtGame()
+        let game = makeReadyGame()
         completeRoll(game, id: 1)
         game.toggleHold(at: 0)
+        settleGame(game)
 
         XCTAssertTrue(game.beginRoll(for: .init(2), controlling: game.dice[1]))
+        settleGame(game)
         XCTAssertFalse(game.beginRoll(for: .init(3), controlling: game.dice[0]))
         game.cancelRoll(for: .init(3))
+        settleGame(game)
         game.finishRoll(for: .init(3))
+        settleGame(game)
 
         XCTAssertTrue(game.ownsRoll(.init(2)))
         XCTAssertTrue(game.isRolling)
@@ -22,29 +26,35 @@ final class YachtGameTests: XCTestCase {
         XCTAssertEqual(game.rollCount, 1)
 
         game.finishRoll(for: .init(2))
+        settleGame(game)
         XCTAssertFalse(game.isRolling)
         XCTAssertEqual(game.rollCount, 2)
         XCTAssertTrue(game.canCommitScore)
     }
 
     func testHeldDieAndAllHeldDiceCannotStartARoll() {
-        let game = YachtGame()
+        let game = makeReadyGame()
         completeRoll(game, id: 1)
         game.toggleHold(at: 0)
+        settleGame(game)
         XCTAssertFalse(game.beginRoll(for: .init(2), controlling: game.dice[0]))
         XCTAssertFalse(game.isRolling)
 
         for index in 1..<5 { game.toggleHold(at: index) }
+        settleGame(game)
         XCTAssertFalse(game.canStartRoll)
         XCTAssertFalse(game.beginRoll(for: .init(3), controlling: game.dice[1]))
         XCTAssertTrue(game.canCommitScore)
     }
 
     func testCancellationDoesNotConsumeARoll() {
-        let game = YachtGame()
+        let game = makeReadyGame()
         XCTAssertTrue(game.beginRoll(for: .init(1), controlling: game.dice[0]))
+        settleGame(game)
         game.cancelRoll(for: .init(1))
+        settleGame(game)
         game.finishRoll(for: .init(1))
+        settleGame(game)
         XCTAssertFalse(game.isRolling)
         XCTAssertEqual(game.rollCount, 0)
         XCTAssertTrue(game.lastRollResults.isEmpty)
@@ -52,28 +62,34 @@ final class YachtGameTests: XCTestCase {
     }
 
     func testDuplicateCompletionAndRollLimit() {
-        let game = YachtGame()
+        let game = makeReadyGame()
         completeRoll(game, id: 1)
         game.finishRoll(for: .init(1))
+        settleGame(game)
         XCTAssertEqual(game.rollCount, 1)
         completeRoll(game, id: 2)
         completeRoll(game, id: 3)
         XCTAssertFalse(game.beginRoll(for: .init(4), controlling: game.dice[0]))
         XCTAssertEqual(game.rollCount, 3)
         XCTAssertTrue(game.commitScore(for: .choice))
+        settleGame(game)
         XCTAssertEqual(game.rollCount, 0)
         XCTAssertTrue(game.canStartRoll)
     }
 
     func testRestartDuringRollClearsScoresHoldsAndResults() {
-        let game = YachtGame()
+        let game = makeReadyGame()
         completeRoll(game, id: 1)
         XCTAssertTrue(game.commitScore(for: .choice))
+        settleGame(game)
         completeRoll(game, id: 2)
         game.toggleHold(at: 0)
+        settleGame(game)
         XCTAssertTrue(game.beginRoll(for: .init(3), controlling: game.dice[1]))
+        settleGame(game)
 
         game.startNewGame()
+        settleGame(game)
 
         XCTAssertTrue(game.scoreSheet.entries.isEmpty)
         XCTAssertEqual(game.scoreSheet.totalScore, 0)
@@ -86,24 +102,31 @@ final class YachtGameTests: XCTestCase {
     }
 
     func testOldCallbacksCannotChangeNewGameOrUnlockNewRoll() {
-        let game = YachtGame()
+        let game = makeReadyGame()
         XCTAssertTrue(game.beginRoll(for: .init(1), controlling: game.dice[0]))
+        settleGame(game)
         game.startNewGame()
+        settleGame(game)
         game.finishRoll(for: .init(1))
+        settleGame(game)
         XCTAssertEqual(game.rollCount, 0)
         XCTAssertTrue(game.lastRollResults.isEmpty)
 
         XCTAssertTrue(game.beginRoll(for: .init(2), controlling: game.dice[0]))
+        settleGame(game)
         game.cancelRoll(for: .init(1))
+        settleGame(game)
         game.finishRoll(for: .init(1))
+        settleGame(game)
         XCTAssertTrue(game.ownsRoll(.init(2)))
         XCTAssertEqual(game.rollCount, 0)
         game.finishRoll(for: .init(2))
+        settleGame(game)
         XCTAssertEqual(game.rollCount, 1)
     }
 
     func testRestartRestoresDieHierarchyPosesAndFaces() {
-        let game = YachtGame()
+        let game = makeReadyGame()
         game.tabletopGame.update(deltaTime: 1.0 / 60)
         let die = game.dice[1]
         var changedState = die.initialState
@@ -119,6 +142,7 @@ final class YachtGameTests: XCTestCase {
         }
 
         game.startNewGame()
+        settleGame(game)
 
         game.tabletopGame.update(deltaTime: 1.0 / 60)
         game.tabletopGame.withCurrentSnapshot { snapshot in
@@ -136,15 +160,17 @@ final class YachtGameTests: XCTestCase {
     }
 
     func testCompletedGameCanRestart() {
-        let game = YachtGame()
+        let game = makeReadyGame()
         for (index, category) in YachtCategory.allCases.enumerated() {
             completeRoll(game, id: index + 1)
             XCTAssertTrue(game.commitScore(for: category))
+            settleGame(game)
         }
         XCTAssertTrue(game.isGameFinished)
         XCTAssertFalse(game.canStartRoll)
 
         game.startNewGame()
+        settleGame(game)
         XCTAssertFalse(game.isGameFinished)
         XCTAssertTrue(game.scoreSheet.entries.isEmpty)
         XCTAssertTrue(game.canStartRoll)
@@ -153,6 +179,8 @@ final class YachtGameTests: XCTestCase {
     private func completeRoll(_ game: YachtGame, id: Int) {
         let interactionID = TabletopInteraction.Identifier(id)
         XCTAssertTrue(game.beginRoll(for: interactionID, controlling: game.dice[0]))
+        settleGame(game)
         game.finishRoll(for: interactionID)
+        settleGame(game)
     }
 }

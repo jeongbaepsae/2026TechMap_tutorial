@@ -9,12 +9,14 @@ struct DiceResultsView: View {
     let maximumRollCount: Int
     let isRolling: Bool
     let isGameFinished: Bool
+    var turnTitle: String? = nil
     let onTapDie: (Int) -> Void
 
     private let diceCount = 5
 
     var body: some View {
         VStack(spacing: 10) {
+            if let turnTitle { Text(turnTitle).font(.headline) }
             header
             diceRow
             footer
@@ -28,7 +30,9 @@ struct DiceResultsView: View {
                 .font(.headline)
 
             Spacer()
-
+            ShareLink(item: YachtDiceActivity(), preview: SharePreview("Yacht Dice")) {
+                Image(systemName: "shareplay").accessibilityLabel("SharePlay")
+            }
             Text("굴림 \(rollCount) / \(maximumRollCount)")
                 .font(.subheadline)
                 .fontWeight(.semibold)

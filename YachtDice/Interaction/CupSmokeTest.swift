@@ -24,6 +24,11 @@ enum CupSmokeTest {
         }
         guard game.rollCount == 1, game.lastRollResults.count == 5 else { log("FAILED_ROLL \(game.rollCount)"); return }
         game.toggleHold(at: 0)
+        let holdDeadline = ProcessInfo.processInfo.systemUptime + 2
+        while (!game.canStartRoll || game.heldDieIndices != [0]) && ProcessInfo.processInfo.systemUptime < holdDeadline {
+            try? await Task.sleep(for: .milliseconds(16))
+        }
+        guard game.canStartRoll, game.heldDieIndices == [0] else { log("FAILED_HOLD"); return }
         let held = game.lastRollResults[0]
         guard game.startHandCup(sample: sample(0)) else { log("FAILED_SECOND_START"); return }
         try? await Task.sleep(for: .milliseconds(100))

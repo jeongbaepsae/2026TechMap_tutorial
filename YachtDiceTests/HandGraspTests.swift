@@ -81,19 +81,23 @@ final class HandGraspTests: XCTestCase {
     }
 
     func testPinchAndHandGraspShareOneRollOwner() {
-        let game = YachtGame()
+        let game = makeReadyGame()
         XCTAssertTrue(game.beginSystemCupRoll(for: .init(44)))
+        settleGame(game)
         XCTAssertEqual(game.cupInputSource, .system)
         XCTAssertFalse(game.startHandCup(sample: .init(pose: .identity, time: 0, isGripping: true)))
         XCTAssertFalse(game.beginSystemCupRoll(for: .init(45)))
         game.interruptCupInput()
         XCTAssertTrue(game.ownsRoll(.init(44)))
         game.cancelRoll(for: .init(45))
+        settleGame(game)
         XCTAssertTrue(game.ownsRoll(.init(44)))
         game.cancelRoll(for: .init(44))
+        settleGame(game)
         XCTAssertEqual(game.rollCount, 0)
         XCTAssertTrue(game.canStartRoll)
         XCTAssertTrue(game.beginCupRoll(for: .init(46)))
+        settleGame(game)
         XCTAssertFalse(game.beginSystemCupRoll(for: .init(47)))
     }
 
@@ -124,37 +128,42 @@ final class HandGraspTests: XCTestCase {
     }
 
     func testNewDieFaceMapping() {
-        XCTAssertEqual(yachtDieFaceMap.value(for: TossableRepresentation.CubeFace.b), 5)
-        XCTAssertEqual(yachtDieFaceMap.value(for: TossableRepresentation.CubeFace.e), 2)
+        XCTAssertEqual(cubeFaceMap.value(for: TossableRepresentation.CubeFace.b), 5)
+        XCTAssertEqual(cubeFaceMap.value(for: TossableRepresentation.CubeFace.e), 2)
     }
 
     func testLeavingSceneRestoresLoadedDiceBeforeClearingOwnership() {
-        let game = YachtGame()
+        let game = makeReadyGame()
         game.tabletopGame.update(deltaTime: 1.0 / 60)
         XCTAssertTrue(game.beginCupRoll(for: .init(44)))
+        settleGame(game)
         game.tabletopGame.withCurrentSnapshot { snapshot in
             game.rememberLoadedDice(Dictionary(uniqueKeysWithValues: game.dice.map { ($0.id, snapshot.state(for: $0)) }), for: .init(44))
         }
         for die in game.dice { game.tabletopGame.addAction(.moveEquipment(matching: die.id, childOf: .cupID)) }
         game.tabletopGame.update(deltaTime: 1.0 / 60)
         game.cancelForSceneChange()
+        settleGame(game)
         game.tabletopGame.update(deltaTime: 1.0 / 60)
         game.tabletopGame.withCurrentSnapshot { snapshot in
             for die in game.dice { XCTAssertEqual(snapshot.state(for: die).parentID, .tableID) }
         }
         game.finishRoll(for: .init(44))
+        settleGame(game)
         XCTAssertEqual(game.rollCount, 0)
         XCTAssertTrue(game.canStartRoll)
     }
 
     func testInterruptedHandInputDoesNotBecomeValidRest() {
-        let game = YachtGame()
+        let game = makeReadyGame()
         game.cupInputSource = .hand
         game.handCupSample = .init(pose: .identity, time: 42, isGripping: true)
         XCTAssertTrue(game.beginCupRoll(for: .init(123)))
+        settleGame(game)
         game.interruptCupInput()
         XCTAssertEqual(game.handCupSample?.isGripping, false)
         game.startNewGame()
+        settleGame(game)
         XCTAssertNil(game.handCupSample)
         XCTAssertNil(game.cupInputSource)
         XCTAssertTrue(game.canStartRoll)

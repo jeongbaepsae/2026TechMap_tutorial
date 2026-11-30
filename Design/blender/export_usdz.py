@@ -1,10 +1,11 @@
 # Exports a .blend in this folder to a RealityKit-ready USDZ.
 #
 #   /Applications/Blender.app/Contents/MacOS/Blender -b yacht_die.blend \
-#     --python export_usdz.py -- ../../Packages/RealityKitContent/Sources/RealityKitContent/RealityKitContent.rkassets/yacht/yacht_die.usdz --center
+#     --python export_usdz.py -- ../../Packages/RealityKitContent/Sources/RealityKitContent/RealityKitContent.rkassets/dice/D6.usdz --center
 #
-# Use --center for the die so its origin is the cube's center, matching dice/D6.usdz and
-# TossableRepresentation.cube; the cup and tray keep their origin at the bottom.
+# The die is exported as dice/D6.usdz, the model the game and tutorial load. Use --center
+# for it so its origin is the cube's center, matching TossableRepresentation.cube; the cup
+# and tray keep their origin at the bottom. If its face layout changes, update cubeFaceMap.
 import bpy, bmesh, sys, mathutils
 
 args = sys.argv[sys.argv.index("--") + 1:]

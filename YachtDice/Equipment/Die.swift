@@ -117,8 +117,8 @@ final class Die: EntityEquipment {
 func cubeDie(index: Int, height: Float = 0.02) -> Die {
     Die(
         index: index,
-        entityName: "dice/D6",
+        entityName: "yacht/yacht_die",
         representation: TossableRepresentation.cube(height: height),
-        faceMap: cubeFaceMap
+        faceMap: yachtDieFaceMap
     )
 }

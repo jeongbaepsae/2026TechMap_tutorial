@@ -57,3 +57,14 @@ let cubeFaceMap: FaceMap<TossableRepresentation.CubeFace> = [
     .e: 5,
     .f: 6
 ]
+
+// yacht/yacht_die.usdz is the mirror image of dice/D6.usdz: its 5 faces local +Z
+// (TabletopKit's .b) and its 2 faces local -Z (.e), so those two values swap.
+let yachtDieFaceMap: FaceMap<TossableRepresentation.CubeFace> = [
+    .a: 1,
+    .b: 5,
+    .c: 3,
+    .d: 4,
+    .e: 2,
+    .f: 6
+]

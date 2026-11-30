@@ -5,7 +5,7 @@
 #
 # Use --center for the die so its origin is the cube's center, matching dice/D6.usdz and
 # TossableRepresentation.cube; the cup and tray keep their origin at the bottom.
-import bpy, sys, mathutils
+import bpy, bmesh, sys, mathutils
 
 args = sys.argv[sys.argv.index("--") + 1:]
 out = args[0]
@@ -21,6 +21,18 @@ for o in bpy.context.scene.objects:
         o.select_set(True)
         bpy.context.view_layer.objects.active = o
 bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
+
+# RealityKit culls back faces and splits concave n-gons badly, which shows up as holes
+# in the cup and staircase artifacts in the tray. Make normals face outward and
+# triangulate with Blender's concave-aware method before export.
+for o in bpy.context.selected_objects:
+    bm = bmesh.new()
+    bm.from_mesh(o.data)
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    bmesh.ops.triangulate(bm, faces=bm.faces, quad_method='BEAUTY', ngon_method='BEAUTY')
+    bm.to_mesh(o.data)
+    bm.free()
+    o.data.update()
 
 if center_origin:
     for o in bpy.context.selected_objects:

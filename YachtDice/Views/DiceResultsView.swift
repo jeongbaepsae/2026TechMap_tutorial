@@ -9,6 +9,8 @@ struct DiceResultsView: View {
     let maximumRollCount: Int
     let isRolling: Bool
     let isGameFinished: Bool
+    // Whose turn it is, shown in multiplayer games.
+    var turnTitle: String? = nil
     let onTapDie: (Int) -> Void
 
     private let diceCount = 5
@@ -30,7 +32,31 @@ struct DiceResultsView: View {
             Text("Dice")
                 .font(.headline)
 
+            if let turnTitle {
+                Text(turnTitle)
+                    .font(.subheadline)
+                    .fontWeight(.semibold)
+                    .foregroundStyle(Color.accentColor)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
+            }
+
             Spacer()
+
+            ShareLink(
+                item: YachtDiceActivity(),
+                preview: SharePreview("Yacht Dice")
+            ) {
+                // Icon only once a turn label is showing, so the header stays on one line.
+                if turnTitle == nil {
+                    Label("SharePlay", systemImage: "shareplay")
+                        .lineLimit(1)
+                } else {
+                    Image(systemName: "shareplay")
+                        .accessibilityLabel("SharePlay")
+                }
+            }
+            .font(.subheadline)
 
             Text("Roll \(rollCount) / \(maximumRollCount)")
                 .font(.subheadline)

@@ -1,9 +1,25 @@
 import SwiftUI
 
+struct ScoreSheetPlayer: Identifiable {
+    let seat: Int
+    let name: String
+    let totalScore: Int
+    let isTurn: Bool
+    let isShown: Bool
+
+    var id: Int { seat }
+}
+
 struct YachtScoreSheetView: View {
     let scoreSheet: YachtScoreSheet
     let previews: [YachtCategory: Int]
     let canCommitScore: Bool
+    var title = "Yacht Score Sheet"
+    // Shown as a tappable bar when more than one player is seated.
+    var players: [ScoreSheetPlayer] = []
+    var isGameFinished: Bool
+    var finishMessage: String
+    var onSelectPlayer: (Int) -> Void = { _ in }
     let onSelectCategory: (YachtCategory) -> Void
     let onStartNewGame: () -> Void
 
@@ -17,6 +33,10 @@ struct YachtScoreSheetView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
+            if players.count > 1 {
+                playersBar
+            }
+
             header
 
             HStack(alignment: .top, spacing: 20) {
@@ -39,7 +59,7 @@ struct YachtScoreSheetView: View {
 
             totalSection
 
-            if scoreSheet.isComplete {
+            if isGameFinished {
                 gameFinishedSection
             }
         }
@@ -48,9 +68,45 @@ struct YachtScoreSheetView: View {
         .glassBackgroundEffect()
     }
 
+    private var playersBar: some View {
+        HStack(spacing: 8) {
+            ForEach(players) { player in
+                Button {
+                    onSelectPlayer(player.seat)
+                } label: {
+                    HStack(spacing: 6) {
+                        if player.isTurn {
+                            Image(systemName: "dice.fill")
+                                .font(.caption)
+                                .foregroundStyle(Color.accentColor)
+                        }
+                        Text(player.name)
+                            .font(.subheadline)
+                            .fontWeight(player.isShown ? .bold : .regular)
+                        Text("\(player.totalScore)")
+                            .font(.subheadline)
+                            .fontWeight(.semibold)
+                            .monospacedDigit()
+                            .foregroundStyle(.secondary)
+                    }
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 6)
+                    .background(
+                        player.isShown ? Color.accentColor.opacity(0.25) : Color.clear,
+                        in: Capsule()
+                    )
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(
+                    "\(player.name), \(player.totalScore) points\(player.isTurn ? ", current turn" : "")"
+                )
+            }
+        }
+    }
+
     private var header: some View {
         HStack {
-            Text("Yacht Score Sheet")
+            Text(title)
                 .font(.headline)
 
             Spacer()
@@ -122,7 +178,7 @@ struct YachtScoreSheetView: View {
             )
             .font(.headline)
 
-            Text("Final Score: \(scoreSheet.totalScore)")
+            Text(finishMessage)
                 .font(.title3)
                 .fontWeight(.bold)
                 .monospacedDigit()

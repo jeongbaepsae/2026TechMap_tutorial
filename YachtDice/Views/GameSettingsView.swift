@@ -6,23 +6,56 @@ struct GameSettingsView: View {
     @Environment(\.openImmersiveSpace) private var openImmersiveSpace
     @Environment(\.dismissImmersiveSpace) private var dismissImmersiveSpace
     @Environment(\.dismiss) private var dismiss
+    @Bindable private var localization = AppLocalization.shared
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             HStack {
-                Text("설정").font(.title3.bold())
+                Text(L10n.tr("settings.title")).font(.title3.bold())
                 Spacer()
-                Button("닫기", systemImage: "xmark") { dismiss() }
+                Button(L10n.tr("common.close"), systemImage: "xmark") { dismiss() }
                     .labelStyle(.iconOnly)
                     .buttonBorderShape(.circle)
             }
-            Text("손으로 통을 움켜쥐고 흔들려면 손 사용을 켜 주세요.")
+            HStack {
+                Text(L10n.tr("language.title")).font(.headline)
+                Spacer(minLength: 8)
+                Picker(L10n.tr("language.title"), selection: $localization.selection) {
+                    ForEach(AppLanguage.allCases, id: \.self) { language in
+                        Text(language.title).tag(language)
+                    }
+                }
+                .pickerStyle(.menu)
+                .accessibilityIdentifier("settings.language")
+            }
+            VStack(alignment: .leading, spacing: 10) {
+                HStack(spacing: 12) {
+                    Text(L10n.tr("settings.cupSide")).font(.headline)
+                    Spacer(minLength: 8)
+                    Picker(L10n.tr("settings.cupSide"), selection: Binding(get: { game.cupSide }, set: { game.setCupSide($0) })) {
+                        ForEach(CupSide.allCases, id: \.self) { side in
+                            Text(side.title).tag(side)
+                        }
+                    }
+                    .pickerStyle(.segmented)
+                    .controlSize(.small)
+                    .frame(width: 168)
+                    .disabled(!game.canChangeCupSide)
+                    .accessibilityIdentifier("settings.cupSide")
+                }
+                if game.sharePlay.hasSession {
+                    Text(L10n.tr("settings.cupSharedHelp"))
+                        .font(.caption).foregroundStyle(.secondary)
+                }
+            }
+            Divider()
+            Text(L10n.tr("settings.handHelp"))
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
 
             Button { Task { await toggleHandMode() } } label: {
-                Label(game.immersiveActive ? "손 사용 끄기" : "손으로 잡기", systemImage: "hand.raised.fill")
+                Label(game.immersiveActive ? L10n.tr("settings.handOff") : L10n.tr("settings.handOn"), systemImage: "hand.raised.fill")
                     .frame(maxWidth: .infinity, minHeight: 48)
             }
             .buttonStyle(YachtTileButtonStyle(fill: .accentColor, border: .accentColor))
@@ -31,13 +64,13 @@ struct GameSettingsView: View {
             .accessibilityIdentifier("settings.handMode")
 
             if game.immersiveTransitioning {
-                ProgressView("손 사용을 변경하는 중…")
+                ProgressView(L10n.tr("settings.handChanging"))
             } else if game.isRolling {
-                Text("주사위가 멈춘 뒤 바꿀 수 있어요.")
+                Text(L10n.tr("settings.wait"))
                     .font(.caption).foregroundStyle(.secondary)
             }
             if let issue = game.handInputIssue {
-                Label(issue, systemImage: "exclamationmark.circle")
+                Label(L10n.tr(issue), systemImage: "exclamationmark.circle")
                     .font(.caption)
                     .foregroundStyle(.orange)
                     .fixedSize(horizontal: false, vertical: true)
@@ -46,6 +79,22 @@ struct GameSettingsView: View {
         .padding(20)
         .frame(width: 340)
         .fixedSize(horizontal: false, vertical: true)
+        .task {
+            #if DEBUG
+            guard ProcessInfo.processInfo.arguments.contains("--language-switch-smoke") else { return }
+            let previous = localization.selection
+            let generation = game.sharedGeneration
+            let rolls = game.rollCount
+            defer { localization.selection = previous }
+            for language in [AppLanguage.ko, .en] {
+                localization.selection = language
+                FileHandle.standardOutput.write(Data("LANGUAGE_SMOKE_\(language.rawValue.uppercased()) title=\(L10n.tr("settings.title"))\n".utf8))
+                do { try await Task.sleep(for: .seconds(12)) } catch { return }
+            }
+            let preserved = game.sharedGeneration == generation && game.rollCount == rolls
+            FileHandle.standardOutput.write(Data("LANGUAGE_SMOKE_FINISHED preserved=\(preserved)\n".utf8))
+            #endif
+        }
         .onAppear {
             #if DEBUG
             FileHandle.standardOutput.write(Data("GAME_SETTINGS_OPENED\n".utf8))
@@ -72,9 +121,9 @@ struct GameSettingsView: View {
                 if game.handInputIssue == nil { dismiss() }
             case .userCancelled: break
             case .error:
-                game.handInputIssue = "손 사용을 켜지 못했어요. 다시 시도해 주세요."
+                game.handInputIssue = "hand.error.open"
             @unknown default:
-                game.handInputIssue = "손 사용을 켜지 못했어요. 다시 시도해 주세요."
+                game.handInputIssue = "hand.error.open"
             }
         }
     }

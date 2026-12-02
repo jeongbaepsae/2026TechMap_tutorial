@@ -1,5 +1,6 @@
 #if DEBUG
 import Foundation
+import RealityKit
 import TabletopKit
 
 /// Simulator integration checks through the real hand-input delegate path.
@@ -8,7 +9,7 @@ enum CupSmokeTest {
     static func run(game: YachtGame, releaseWhenReady: Bool = false) async {
         func log(_ message: String) { FileHandle.standardOutput.write(Data("HAND_SMOKE_\(message)\n".utf8)) }
         func sample(_ elapsed: Double) -> CupHandSample {
-            .init(pose: CupInteraction.demoPose(elapsed: elapsed), time: ProcessInfo.processInfo.systemUptime, isGripping: true)
+            .init(pose: CupInteraction.demoPose(elapsed: elapsed, dock: game.cupDock.pose), time: ProcessInfo.processInfo.systemUptime, isGripping: true)
         }
         guard game.startHandCup(sample: sample(0)) else { log("FAILED_START"); return }
         let start = ProcessInfo.processInfo.systemUptime
@@ -45,6 +46,10 @@ enum CupSmokeTest {
         game.startNewGame()
         try? await Task.sleep(for: .milliseconds(500))
         guard game.canStartRoll, game.rollCount == 0, game.handCupSample == nil else { log("FAILED_RESTART"); return }
+        guard !game.root.children.contains(where: { $0.name == "Cup loading visual" }),
+              game.dice.allSatisfy({ ($0.entity.components[OpacityComponent.self]?.opacity ?? 1) == 1 }) else {
+            log("FAILED_LOADING_VISUAL_CLEANUP"); return
+        }
         log("PASSED roll/cancel/hold/restart releaseWhenReady=\(releaseWhenReady)")
     }
 }

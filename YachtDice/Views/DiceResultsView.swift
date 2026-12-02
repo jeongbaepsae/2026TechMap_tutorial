@@ -25,11 +25,11 @@ struct DiceResultsView: View {
 
     private var header: some View {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
-            Text("주사위")
+            Text(L10n.tr("dice.title"))
                 .font(.headline)
                 .fixedSize()
             Spacer(minLength: 16)
-            Text("주사위를 눌러 선택, 해제할 수 있습니다.")
+            Text(L10n.tr("dice.selectHelp"))
                 .font(.caption)
                 .foregroundStyle(.secondary)
                 .lineLimit(1)
@@ -54,7 +54,7 @@ struct DiceResultsView: View {
                     .lineLimit(1)
                     .minimumScaleFactor(0.8)
             }
-            Text("굴림 \(rollCount) / \(maximumRollCount)")
+            Text(L10n.tr("dice.rolls", rollCount, maximumRollCount))
                 .font(.caption)
                 .monospacedDigit()
                 .foregroundStyle(.secondary)
@@ -62,7 +62,7 @@ struct DiceResultsView: View {
 
             Spacer(minLength: 4)
 
-            Text("합계")
+            Text(L10n.tr("dice.total"))
                 .font(.caption)
                 .foregroundStyle(.secondary)
                 .fixedSize()
@@ -145,12 +145,12 @@ struct DiceResultsView: View {
         isHeld: Bool
     ) -> String {
         guard let value else {
-            return "Die \(index + 1), not rolled"
+            return L10n.tr("dice.unrolled", index + 1)
         }
 
         return isHeld
-            ? "Die \(index + 1), \(value), held"
-            : "Die \(index + 1), \(value)"
+            ? L10n.tr("dice.selected", index + 1, value)
+            : L10n.tr("dice.value", index + 1, value)
     }
 }
 

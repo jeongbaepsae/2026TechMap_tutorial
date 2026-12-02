@@ -73,6 +73,6 @@ struct YachtScoreRow: View {
             .map(String.init)
             .joined(separator: ", ")
 
-        return "\(category.title), dice \(diceText), score \(entry.score)"
+        return L10n.tr("score.recordedA11y", category.title, diceText, entry.score)
     }
 }

@@ -7,7 +7,7 @@ struct NumbersBonusView: View {
         VStack(spacing: 8) {
             HStack(alignment: .center) {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("Numbers Bonus")
+                    Text(L10n.tr("score.bonus"))
                         .font(.caption)
                         .fontWeight(.semibold)
 
@@ -51,18 +51,18 @@ struct NumbersBonusView: View {
             .foregroundStyle(Color.accentColor)
 
         } else if scoreSheet.isNumbersSectionComplete {
-            Text("Not earned")
+            Text(L10n.tr("score.bonusMissed"))
                 .font(.caption)
                 .foregroundStyle(.secondary)
 
         } else {
             VStack(alignment: .trailing, spacing: 2) {
-                Text("\(scoreSheet.remainingNumbersScoreForBonus) pts left")
+                Text(L10n.tr("score.bonusRemaining", scoreSheet.remainingNumbersScoreForBonus))
                     .font(.caption)
                     .fontWeight(.semibold)
                     .monospacedDigit()
 
-                Text("+\(YachtBonusRule.bonusScore) Bonus")
+                Text(L10n.tr("score.bonusReward", YachtBonusRule.bonusScore))
                     .font(.caption2)
                     .foregroundStyle(.secondary)
             }

@@ -9,7 +9,7 @@ import UIKit
 struct YachtDiceActivity: GroupActivity, Transferable {
     var metadata: GroupActivityMetadata {
         var metadata = GroupActivityMetadata()
-        metadata.title = "Yacht Dice"
+        metadata.title = "LEGEND DICE"
         metadata.type = .generic
         metadata.previewImage = UIImage(named: "SharePlayIcon")?.cgImage
         return metadata

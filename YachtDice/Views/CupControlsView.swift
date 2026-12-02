@@ -4,6 +4,7 @@ import SwiftUI
 struct CupControlsView: View {
     @Environment(YachtGame.self) private var game
     @State private var showingSettings = false
+    @State private var showingSharePlay = false
 
     var body: some View {
         VStack(spacing: 6) {
@@ -15,18 +16,25 @@ struct CupControlsView: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
 
                 HStack(spacing: 8) {
-                    ShareLink(
-                        item: YachtDiceActivity(),
-                        preview: SharePreview("Yacht Dice", image: Image("SharePlayIcon"), icon: Image("SharePlayIcon"))
-                    ) {
+                    Button { showingSharePlay.toggle() } label: {
                         Image(systemName: "shareplay")
                             .font(.title3)
-                            .foregroundStyle(Color.primary)
+                            .foregroundStyle(game.sharePlay.issue != nil ? Color.orange :
+                                             game.sharePlay.isGameReady ? Color.accentColor : Color.primary)
                             .frame(width: 44, height: 44)
+                            .overlay(alignment: .topTrailing) {
+                                if game.sharePlay.issue != nil {
+                                    Circle().fill(.orange).frame(width: 7, height: 7).padding(5)
+                                }
+                            }
                     }
                     .buttonStyle(YachtTileButtonStyle(fill: Color.primary.opacity(0.08), border: .clear))
                     .accessibilityLabel("SharePlay")
+                    .accessibilityValue(game.sharePlay.title)
                     .accessibilityIdentifier("game.sharePlay")
+                    .popover(isPresented: $showingSharePlay, arrowEdge: .bottom) {
+                        SharePlayView().environment(game)
+                    }
 
                     Button { showingSettings.toggle() } label: {
                         Image(systemName: "gearshape.fill")
@@ -40,8 +48,8 @@ struct CupControlsView: View {
                             }
                     }
                     .buttonStyle(YachtTileButtonStyle(fill: Color.primary.opacity(0.08), border: .clear))
-                    .accessibilityLabel("설정")
-                    .accessibilityHint(game.handInputIssue == nil ? "손으로 잡기 설정" : "손 사용에 확인이 필요합니다")
+                    .accessibilityLabel(L10n.tr("settings.title"))
+                    .accessibilityHint(game.handInputIssue == nil ? L10n.tr("settings.handHint") : L10n.tr("settings.issueHint"))
                     .accessibilityIdentifier("game.settings")
                     .popover(isPresented: $showingSettings) {
                         GameSettingsView().environment(game)
@@ -56,10 +64,14 @@ struct CupControlsView: View {
                 }
             }
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel("흔들기 \(game.cupShakeCount) / \(CupMotionTracker.requiredShakes)")
+            .accessibilityLabel(L10n.tr("cup.progress", game.cupShakeCount, CupMotionTracker.requiredShakes))
         }
         .task {
             #if DEBUG
+            if ProcessInfo.processInfo.arguments.contains("--shareplay-status-smoke") {
+                try? await Task.sleep(for: .seconds(2))
+                showingSharePlay = true
+            }
             if ProcessInfo.processInfo.arguments.contains("--settings-smoke") {
                 try? await Task.sleep(for: .seconds(2))
                 guard !Task.isCancelled else { return }

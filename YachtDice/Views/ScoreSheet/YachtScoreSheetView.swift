@@ -14,7 +14,7 @@ struct YachtScoreSheetView: View {
     let scoreSheet: YachtScoreSheet
     let previews: [YachtCategory: Int]
     let canCommitScore: Bool
-    var title = "Yacht Score Sheet"
+    var title = L10n.tr("score.title")
     // Shown as a tappable bar when more than one player is seated.
     var players: [ScoreSheetPlayer] = []
     var isGameFinished: Bool
@@ -42,10 +42,10 @@ struct YachtScoreSheetView: View {
             header
             if showingRestartConfirmation {
                 VStack(alignment: .leading, spacing: 8) {
-                    Text("현재 점수와 주사위를 초기화할까요?").font(.subheadline)
+                    Text(L10n.tr("score.restartQuestion")).font(.subheadline)
                     HStack {
-                        Button("계속하기") { showingRestartConfirmation = false }
-                        Button("새 게임 시작", role: .destructive) {
+                        Button(L10n.tr("common.continue")) { showingRestartConfirmation = false }
+                        Button(L10n.tr("common.newGame"), role: .destructive) {
                             showingRestartConfirmation = false
                             onStartNewGame()
                         }
@@ -59,7 +59,7 @@ struct YachtScoreSheetView: View {
                 Divider()
 
                 YachtScoreSectionView(
-                    title: "Combinations",
+                    title: L10n.tr("score.combinations"),
                     categories: lowerCategories,
                     scoreSheet: scoreSheet,
                     previews: previews,
@@ -109,7 +109,7 @@ struct YachtScoreSheetView: View {
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel(
-                    "\(player.name), \(player.totalScore) points\(player.isTurn ? ", current turn" : "")"
+                    L10n.tr(player.isTurn ? "score.playerTurnA11y" : "score.playerA11y", player.name, player.totalScore)
                 )
             }
         }
@@ -129,7 +129,7 @@ struct YachtScoreSheetView: View {
                 .foregroundStyle(.secondary)
 
             if isGameFinished {
-                Button("결과 보기", systemImage: "trophy") { onShowResult() }
+                Button(L10n.tr("score.results"), systemImage: "trophy") { onShowResult() }
             }
             Button {
                 if isGameFinished {
@@ -138,7 +138,7 @@ struct YachtScoreSheetView: View {
                     showingRestartConfirmation = true
                 }
             } label: {
-                Label("New Game", systemImage: "arrow.counterclockwise")
+                Label(L10n.tr("common.newGame"), systemImage: "arrow.counterclockwise")
             }
         }
     }
@@ -146,7 +146,7 @@ struct YachtScoreSheetView: View {
     private var numbersSection: some View {
         VStack(alignment: .leading, spacing: 12) {
             YachtScoreSectionView(
-                title: "Numbers",
+                title: L10n.tr("score.numbers"),
                 categories: upperCategories,
                 scoreSheet: scoreSheet,
                 previews: previews,
@@ -164,7 +164,7 @@ struct YachtScoreSheetView: View {
             if scoreSheet.numbersBonusScore > 0 {
                 HStack {
                     Label(
-                        "Numbers Bonus",
+                        L10n.tr("score.bonus"),
                         systemImage: "sparkles"
                     )
                     .font(.caption)
@@ -181,7 +181,7 @@ struct YachtScoreSheetView: View {
             }
 
             HStack {
-                Text("Total Score")
+                Text(L10n.tr("score.total"))
                     .font(.headline)
 
                 Spacer()

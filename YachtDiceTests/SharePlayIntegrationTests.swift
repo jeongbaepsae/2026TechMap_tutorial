@@ -130,4 +130,17 @@ final class SharePlayIntegrationTests: XCTestCase {
         settle(game)
         XCTAssertTrue(game.canStartRoll)
     }
+
+    func testRecoveryRejectsStaleGenerationAndTurnWithoutReadingLivePlayers() {
+        let game = settledGame()
+        let seat = game.localSeat!
+        game.tabletopGame.withCurrentSnapshot { snapshot in
+            let generation = game.sharedGeneration
+            XCTAssertFalse(RecoverTurnAction(nextSeat: seat, generation: generation, previousTurn: seat).validate(snapshot: snapshot))
+            XCTAssertFalse(RecoverTurnAction(nextSeat: 4, generation: generation, previousTurn: seat).validate(snapshot: snapshot))
+            XCTAssertFalse(RecoverTurnAction(nextSeat: 1, generation: generation - 1, previousTurn: seat).validate(snapshot: snapshot))
+            XCTAssertFalse(RecoverTurnAction(nextSeat: 1, generation: generation, previousTurn: -1).validate(snapshot: snapshot))
+        }
+    }
+
 }

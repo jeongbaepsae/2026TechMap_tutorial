@@ -11,6 +11,7 @@ struct YachtDiceApp: App {
         // game as a subsequent window so its whole volume uses utility placement.
         WindowGroup(id: GameWindow.launchID) {
             GameLaunchView()
+                .environment(\.locale, AppLocalization.shared.locale)
         }
         .windowStyle(.volumetric)
         .defaultSize(width: 0.3, height: 0.15, depth: 0.1, in: .meters)
@@ -19,6 +20,7 @@ struct YachtDiceApp: App {
 
         WindowGroup(id: GameWindow.tableID, for: String.self) { _ in
             ContentView().environment(game)
+                .environment(\.locale, AppLocalization.shared.locale)
         } defaultValue: { GameWindow.tableValue }
         .windowStyle(.volumetric)
         .defaultSize(width: 0.7, height: 0.6, depth: 0.6, in: .meters)
@@ -32,8 +34,9 @@ struct YachtDiceApp: App {
         .defaultLaunchBehavior(.suppressed)
         .restorationBehavior(.disabled)
 
-        WindowGroup("게임 결과", id: GameWindow.resultID, for: String.self) { _ in
+        WindowGroup(L10n.tr("result.window"), id: GameWindow.resultID, for: String.self) { _ in
             GameResultView().environment(game)
+                .environment(\.locale, AppLocalization.shared.locale)
         } defaultValue: { GameWindow.resultValue }
         .windowResizability(.contentSize)
         .defaultLaunchBehavior(.suppressed)
@@ -41,6 +44,7 @@ struct YachtDiceApp: App {
 
         ImmersiveSpace(id: "HandTable") {
             HandTableView().environment(game)
+                .environment(\.locale, AppLocalization.shared.locale)
         }
         .immersionStyle(selection: .constant(.mixed), in: .mixed)
     }

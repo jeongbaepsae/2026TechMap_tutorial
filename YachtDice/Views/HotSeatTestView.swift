@@ -10,20 +10,20 @@ struct HotSeatTestView: View {
 
     var body: some View {
         HStack(spacing: 12) {
-            Label("Hot-seat test", systemImage: "ladybug")
+            Label(L10n.tr("debug.hotSeat"), systemImage: "ladybug")
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
 
             Picker(
-                "Players",
+                L10n.tr("debug.players"),
                 selection: Binding(
                     get: { playerCount },
                     set: { onSelect($0) }
                 )
             ) {
-                Text("Off").tag(1)
+                Text(L10n.tr("debug.off")).tag(1)
                 ForEach(2...YachtCounters.seatCount, id: \.self) { count in
-                    Text("\(count)P").tag(count)
+                    Text(L10n.tr("debug.count", count)).tag(count)
                 }
             }
             .pickerStyle(.segmented)

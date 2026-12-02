@@ -14,7 +14,7 @@ enum ResultsPresentationSmoke {
             return condition()
         }
         guard await waitFor({ game.canStartRoll }) else { log("FAILED_SETUP"); return }
-        game.handInputIssue = "손 사용을 켜지 못했어요. 다시 시도해 주세요."
+        game.handInputIssue = "hand.error.open"
         try? await Task.sleep(for: .milliseconds(300))
         game.handInputIssue = nil
         game.playCupDemo()

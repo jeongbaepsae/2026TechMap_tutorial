@@ -13,9 +13,9 @@ struct GameResultView: View {
                 if result.isMultiplayer {
                     VStack(spacing: 8) {
                         HStack {
-                            Text("최종 순위").font(.headline)
+                            Text(L10n.tr("result.rankings")).font(.headline)
                             Spacer()
-                            Text("\(result.standings.count)명").foregroundStyle(.secondary)
+                            Text(L10n.people(result.standings.count)).foregroundStyle(.secondary)
                         }
                         ForEach(result.standings) { standing in
                             standingRow(standing, localSeat: result.localSeat)
@@ -27,7 +27,7 @@ struct GameResultView: View {
                         openWindow(id: GameWindow.tableID, value: GameWindow.tableValue)
                         dismissWindow(id: GameWindow.resultID)
                     } label: {
-                        Text("점수판 보기")
+                        Text(L10n.tr("result.scoreboard"))
                             .font(.headline)
                             .frame(maxWidth: .infinity, minHeight: 52)
                     }
@@ -35,7 +35,7 @@ struct GameResultView: View {
                     .accessibilityIdentifier("result.showScoreboard")
 
                     Button(action: restartGame) {
-                        Label("새 게임", systemImage: "arrow.counterclockwise")
+                        Label(L10n.tr("common.newGame"), systemImage: "arrow.counterclockwise")
                             .font(.headline)
                             .frame(maxWidth: .infinity, minHeight: 52)
                     }
@@ -45,8 +45,8 @@ struct GameResultView: View {
                     .accessibilityIdentifier("result.newGame")
                 }
             } else {
-                Text("게임 결과가 없습니다").font(.title2)
-                Button("닫기") { dismissWindow(id: GameWindow.resultID) }
+                Text(L10n.tr("result.empty")).font(.title2)
+                Button(L10n.tr("common.close")) { dismissWindow(id: GameWindow.resultID) }
             }
         }
         .padding(28)
@@ -91,15 +91,15 @@ struct GameResultView: View {
                 .multilineTextAlignment(.center)
             if let standing = result.localStanding ?? (result.isMultiplayer ? nil : result.standings.first) {
                 if result.isMultiplayer {
-                    Text("내 순위 · \(standing.rankLabel) / \(result.standings.count)명")
+                    Text(L10n.tr("result.myRank", standing.rankLabel, result.standings.count))
                         .font(.title2.weight(.semibold))
                 }
-                Text("최종 점수").font(.subheadline).foregroundStyle(.secondary)
-                Text("\(standing.score)점")
+                Text(L10n.tr("result.score")).font(.subheadline).foregroundStyle(.secondary)
+                Text(L10n.tr("result.points", standing.score))
                     .font(.system(size: 56, weight: .bold, design: .rounded))
                     .monospacedDigit()
             } else {
-                Text("모든 플레이어의 최종 점수를 확인하세요")
+                Text(L10n.tr("result.allPlayers"))
                     .foregroundStyle(.secondary)
             }
         }
@@ -111,10 +111,10 @@ struct GameResultView: View {
             Text(standing.rankLabel)
                 .font(.headline)
                 .frame(width: 84, alignment: .leading)
-            Text(standing.seat == localSeat ? "나" : standing.name)
+            Text(standing.seat == localSeat ? L10n.tr("player.you") : standing.name)
                 .fontWeight(standing.seat == localSeat ? .bold : .regular)
             Spacer()
-            Text("\(standing.score)점").font(.headline).monospacedDigit()
+            Text(L10n.tr("result.points", standing.score)).font(.headline).monospacedDigit()
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 12)

@@ -24,7 +24,7 @@ final class HandCupController {
 
     func run(game: YachtGame) async {
         guard HandTrackingProvider.isSupported else {
-            game.handInputIssue = "손으로 잡기는 Vision Pro에서 사용할 수 있어요."
+            game.handInputIssue = "hand.error.unsupported"
             return
         }
         game.handInputIssue = nil
@@ -56,7 +56,7 @@ final class HandCupController {
         guard !Task.isCancelled, generation == runID else { return }
         guard authorization[.handTracking] == .allowed else {
             diagnostic("PERMISSION_NOT_ALLOWED")
-            game.handInputIssue = "손 추적 권한이 필요해요. 설정에서 이 앱의 손 추적을 허용한 뒤 손 모드에 다시 들어오세요."
+            game.handInputIssue = "hand.error.permission"
             return
         }
         do {
@@ -86,7 +86,7 @@ final class HandCupController {
         } catch {
             guard !Task.isCancelled, generation == runID else { return }
             diagnostic("SESSION_ERROR \(error.localizedDescription)")
-            game.handInputIssue = "손 추적을 시작하지 못했어요. 손 모드를 닫았다가 다시 열어 주세요."
+            game.handInputIssue = "hand.error.start"
         }
     }
 
@@ -95,7 +95,7 @@ final class HandCupController {
             guard !Task.isCancelled, generation == runID else { break }
             switch event {
             case .authorizationChanged(type: .handTracking, status: let status) where status != .allowed:
-                game.handInputIssue = "손 추적 권한이 꺼졌어요. 권한을 허용한 뒤 다시 시작하세요."
+                game.handInputIssue = "hand.error.revoked"
                 game.interruptCupInput()
                 session.stop()
                 return
@@ -103,7 +103,7 @@ final class HandCupController {
                 providerState = state
                 diagnostic("PROVIDER state=\(state) error=\(String(describing: error))")
                 if error != nil || state == .stopped {
-                    game.handInputIssue = "손 추적이 중지됐어요. 손 모드를 닫았다가 다시 열어 주세요."
+                    game.handInputIssue = "hand.error.stopped"
                     game.interruptCupInput()
                     return
                 }

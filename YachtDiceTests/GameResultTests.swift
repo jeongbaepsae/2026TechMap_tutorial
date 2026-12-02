@@ -28,10 +28,10 @@ final class GameResultTests: XCTestCase {
         let tied = result([240, 180, 240, 90], localSeat: 2)
         XCTAssertEqual(tied.outcome, .tiedWin)
         XCTAssertEqual(tied.standings.map(\.rank), [1, 1, 3, 4])
-        XCTAssertEqual(tied.localStanding?.rankLabel, "공동 1위")
+        XCTAssertEqual(tied.localStanding?.rankLabel, L10n.tr("result.tiedRank", 1))
         let second = result([240, 180, 180, 90], localSeat: 2)
         XCTAssertEqual(second.outcome, .loss)
-        XCTAssertEqual(second.localStanding?.rankLabel, "공동 2위")
+        XCTAssertEqual(second.localStanding?.rankLabel, L10n.tr("result.tiedRank", 2))
     }
 
     func testHotSeatShowsOverviewWithoutClaimingOnePlayerIsMe() {

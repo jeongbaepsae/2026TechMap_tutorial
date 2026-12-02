@@ -76,7 +76,10 @@ final class CupInteraction: TabletopInteraction.Delegate {
                 startingStates = Dictionary(uniqueKeysWithValues: dice.map { ($0.id, snapshot.state(for: $0)) })
             }
             game.rememberLoadedDice(startingStates, for: interaction.value.id)
+            game.prepareCupLoading(dice)
             for die in dice { interaction.addAction(.moveEquipment(matching: die.id, childOf: .cupID)) }
+            // One clatter as the dice enter; automatic-pour handoff does not reload them.
+            game.cup.playRattle()
 
         case .update:
             guard game.ownsRoll(interaction.value.id) else { return }
@@ -108,7 +111,7 @@ final class CupInteraction: TabletopInteraction.Delegate {
             let pose: Pose3D
             let sampleTime: TimeInterval
             if isDemo {
-                pose = Self.demoPose(elapsed: now - startedAt)
+                pose = Self.demoPose(elapsed: now - startedAt, dock: game.cupDock.pose)
                 sampleTime = now
                 if now - startedAt > 7 { interaction.cancel(); return }
             } else if isSystemInput {
@@ -236,16 +239,16 @@ final class CupInteraction: TabletopInteraction.Delegate {
             interaction.addAction(.moveEquipment(matching: die.id, childOf: .tableID))
             receivedOutcomes.insert(die.id)
         }
-        interaction.addAction(.updateEquipment(game.cup, state: game.cup.initialState))
+        interaction.addAction(.updateEquipment(game.cup, pose: game.cupDock.pose))
         log("OUTCOMES received=\(receivedOutcomes.count)/\(dice.count)")
     }
 
     /// A straight, upright shake followed by rest exercises the same detector as hand input.
-    static func demoPose(elapsed: TimeInterval) -> Pose3D {
+    static func demoPose(elapsed: TimeInterval, dock: TableVisualState.Pose2D = DiceCup.dock) -> Pose3D {
         let position: SIMD3<Double>
         if elapsed < 0.45 {
             let t = max(0, elapsed / 0.45)
-            position = [DiceCup.dock.position.x * (1 - t), 0.18 * t, DiceCup.dock.position.z * (1 - t)]
+            position = [dock.position.x * (1 - t), 0.18 * t, dock.position.z * (1 - t)]
         } else if elapsed < 2.25 {
             let t = elapsed - 0.45
             position = [sin(t * 14) * 0.075, 0.18 + sin(t * 14) * 0.015, 0]

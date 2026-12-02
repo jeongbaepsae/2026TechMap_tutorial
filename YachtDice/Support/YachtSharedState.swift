@@ -14,6 +14,9 @@ enum YachtCounters {
     static let rollCount = ScoreCounter.Identifier(1)
     static let rollingSeat = ScoreCounter.Identifier(3)
     static let generation = ScoreCounter.Identifier(4)
+    static let cupDockSeat = ScoreCounter.Identifier(5)
+    static let cupDockSide = ScoreCounter.Identifier(6)
+    static let cupDockHeading = ScoreCounter.Identifier(7)
     // Bit i is set while die i is held.
     static let heldMask = ScoreCounter.Identifier(2)
 
@@ -31,7 +34,9 @@ enum YachtCounters {
 
     static var all: [ScoreCounter] {
         var counters = [ScoreCounter(id: rollCount), ScoreCounter(id: heldMask),
-                        ScoreCounter(id: rollingSeat, value: -1), ScoreCounter(id: generation)]
+                        ScoreCounter(id: rollingSeat, value: -1), ScoreCounter(id: generation),
+                        ScoreCounter(id: cupDockSeat), ScoreCounter(id: cupDockSide, value: 1),
+                        ScoreCounter(id: cupDockHeading)]
         for seat in 0..<seatCount {
             for index in YachtCategory.allCases.indices {
                 counters.append(ScoreCounter(id: score(seat: seat, categoryIndex: index), value: unrecorded))
@@ -183,17 +188,24 @@ struct CancelRollAction: CustomAction {
             table.equipment.reparent(id: id, to: .tableID)
             if let pose { table.equipment.state[of: Die.self, id: id]?.pose = pose }
         }
-        table.equipment.state[of: DiceCup.self, id: .cupID]?.pose = DiceCup.dock
+        let dockPose = cupDock(in: table).pose
+        table.equipment.state[of: DiceCup.self, id: .cupID]?.pose = dockPose
     }
 }
 
 /// A departed player's incomplete turn cannot keep the shared roll locked.
 struct RecoverTurnAction: CustomAction {
     var nextSeat: Int
+    var generation: Int64
+    var previousTurn: Int
     func validate(snapshot: TableSnapshot) -> Bool {
-        let seats = snapshot.seats(of: PlayerSeat.self).filter { $0.1.playerID != nil }.map { $0.0.id }
-        return seats.contains(TableSeatIdentifier(nextSeat)) &&
-            !snapshot.turn.contains(where: { seats.contains($0) })
+        // Joining peers replay actions before live seat occupancy is populated.
+        // Never query playerID/seats here: that data is not part of TableState.
+        // The sender checks occupancy; replay validates deterministic game state.
+        (0..<YachtCounters.seatCount).contains(nextSeat) &&
+        snapshot.counter(matching: YachtCounters.generation)?.value == generation &&
+        snapshot.turn.map(\.rawValue).sorted() == (previousTurn < 0 ? [] : [previousTurn]) &&
+        !snapshot.turn.contains(TableSeatIdentifier(nextSeat))
     }
     func apply(table: inout TableState) {
         table.counters[YachtCounters.generation] = (table.counters[YachtCounters.generation] ?? 0) + 1
@@ -217,5 +229,6 @@ private func returnDiceToTable(table: inout TableState, reset: Bool) {
         }
         table.equipment.state[of: Die.self, id: id] = state
     }
-    table.equipment.state[of: DiceCup.self, id: .cupID]?.pose = DiceCup.dock
+    let dockPose = cupDock(in: table).pose
+    table.equipment.state[of: DiceCup.self, id: .cupID]?.pose = dockPose
 }

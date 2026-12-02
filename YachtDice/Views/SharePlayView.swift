@@ -14,15 +14,15 @@ struct SharePlayView: View {
                     .clipShape(RoundedRectangle(cornerRadius: 10))
                 Text("SharePlay").font(.title3.bold())
                 Spacer()
-                Button("닫기", systemImage: "xmark") { dismiss() }
+                Button(L10n.tr("common.close"), systemImage: "xmark") { dismiss() }
                     .labelStyle(.iconOnly).buttonBorderShape(.circle)
             }
 
             HStack(spacing: 10) {
-                if game.sharePlay.isStarting {
+                if game.sharePlay.isStarting || game.sharePlay.isSynchronizing {
                     ProgressView().controlSize(.small)
                 } else {
-                    Image(systemName: game.sharePlay.phase == .connected ? "person.2.fill" : "shareplay")
+                    Image(systemName: game.sharePlay.isGameReady ? "person.2.fill" : "shareplay")
                         .foregroundStyle(Color.accentColor)
                 }
                 Text(game.sharePlay.title).font(.headline)
@@ -31,27 +31,29 @@ struct SharePlayView: View {
 
             if game.sharePlay.hasSession {
                 Text(game.sharePlay.participantCount > 0
-                     ? "참여 \(game.sharePlay.participantCount)명 · 나 포함" : "참여 인원 확인 중…")
+                     ? L10n.tr("share.participants", L10n.people(game.sharePlay.participantCount)) : L10n.tr("share.counting"))
                     .font(.subheadline).monospacedDigit()
-                Text(game.sharePlay.phase == .connected
-                     ? "게임판에 플레이어별 점수와 차례가 표시됩니다."
-                     : "상대방도 같은 버전의 앱을 열고 SharePlay에 참여해 주세요.")
+                Text(L10n.tr("share.seated", game.sharePlay.seatedPlayerCount, game.sharePlay.participantCount))
+                    .font(.caption).foregroundStyle(.secondary)
+                Text(game.sharePlay.isGameReady
+                     ? L10n.tr("share.connectedHelp")
+                     : L10n.tr(game.sharePlay.isSynchronizing ? "share.synchronizingHelp" : "share.waitingHelp"))
                     .font(.subheadline).foregroundStyle(.secondary)
             } else {
                 VStack(alignment: .leading, spacing: 10) {
-                    Text("1. 두 Vision Pro에 같은 버전의 앱을 설치해 주세요.")
-                    Text("2. FaceTime으로 통화하거나, 홈의 사람 → 근처에서 상대방을 초대해 주세요.")
-                    Text("3. 상대방이 연결되면 아래 버튼으로 게임을 시작하세요.")
+                    Text(L10n.tr("share.step1"))
+                    Text(L10n.tr("share.step2"))
+                    Text(L10n.tr("share.step3"))
                 }
                 .font(.subheadline).foregroundStyle(.secondary)
 
-                Label(groupState.isEligibleForGroupSession ? "함께 플레이할 준비가 됐어요" : "FaceTime 또는 근처 공유 연결이 필요해요",
+                Label(groupState.isEligibleForGroupSession ? L10n.tr("share.eligible") : L10n.tr("share.ineligible"),
                       systemImage: groupState.isEligibleForGroupSession ? "checkmark.circle" : "info.circle")
                     .font(.caption)
             }
 
             if game.isHotSeat {
-                Text("Hot-seat는 한 기기에서 차례를 시험하는 기능입니다. Off로 바꾼 뒤 SharePlay를 시작해 주세요.")
+                Text(L10n.tr("share.hotSeatHelp"))
                     .font(.caption).foregroundStyle(.orange)
             }
             if let issue = game.sharePlay.issue {
@@ -61,13 +63,13 @@ struct SharePlayView: View {
             }
 
             if game.sharePlay.hasSession {
-                Button("SharePlay 나가기") { game.sharePlay.leave() }
+                Button(L10n.tr("share.leave")) { game.sharePlay.leave() }
                     .frame(maxWidth: .infinity)
             } else {
                 Button {
                     Task { await game.sharePlay.start(isEligible: groupState.isEligibleForGroupSession) }
                 } label: {
-                    Text(game.sharePlay.isStarting ? "연결 중…" : "함께 플레이 시작")
+                    Text(game.sharePlay.isStarting ? L10n.tr("share.starting") : L10n.tr("share.start"))
                         .frame(maxWidth: .infinity, minHeight: 48)
                 }
                 .buttonStyle(YachtTileButtonStyle(fill: .accentColor, border: .accentColor))
@@ -75,7 +77,7 @@ struct SharePlayView: View {
                 .disabled(!groupState.isEligibleForGroupSession || game.sharePlay.isStarting || game.isHotSeat || game.isRolling)
                 .accessibilityIdentifier("sharePlay.start")
                 if game.isRolling {
-                    Text("주사위가 멈춘 뒤 시작할 수 있어요.")
+                    Text(L10n.tr("share.waitForDice"))
                         .font(.caption).foregroundStyle(.secondary)
                 }
             }

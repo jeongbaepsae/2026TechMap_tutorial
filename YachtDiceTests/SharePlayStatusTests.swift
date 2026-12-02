@@ -20,7 +20,7 @@ final class SharePlayStatusTests: XCTestCase {
         let status = SharePlayStatus()
         await status.start(isEligible: true) { throw self.error }
         XCTAssertEqual(status.phase, .failed)
-        XCTAssertEqual(status.issue, error.localizedDescription)
+        XCTAssertEqual(status.issue, L10n.tr("share.error.activation"))
         await status.start(isEligible: true) { false }
         XCTAssertEqual(status.phase, .failed)
         XCTAssertNotNil(status.issue)
@@ -85,7 +85,7 @@ final class SharePlayStatusTests: XCTestCase {
         XCTAssertFalse(status.hasSession)
         XCTAssertEqual(status.phase, .ended)
         XCTAssertEqual(status.participantCount, 0)
-        XCTAssertEqual(status.issue, error.localizedDescription)
+        XCTAssertEqual(status.issue, L10n.tr("share.error.ended"))
     }
 
     func testRejectedPeerDoesNotDisconnectExistingPlayersAndGameFailureRemainsVisible() {
@@ -96,7 +96,7 @@ final class SharePlayStatusTests: XCTestCase {
         status.receiveParticipants(2, sessionID: id)
         status.reportRejectedPlayer(error)
         XCTAssertEqual(status.phase, .connected)
-        XCTAssertTrue(status.issue?.contains(error.localizedDescription) == true)
+        XCTAssertEqual(status.issue, L10n.tr("share.error.player"))
         status.reportGameFailure(error)
         status.receive(.waiting, sessionID: id)
         XCTAssertEqual(status.phase, .failed)
@@ -108,4 +108,32 @@ final class SharePlayStatusTests: XCTestCase {
         XCTAssertEqual(status.phase, .ended)
         XCTAssertNil(status.issue)
     }
+
+    func testGroupConnectionDoesNotUnlockGameUntilBothSeatsAreReady() {
+        let game = makeReadyGame()
+        let id = UUID()
+        game.sharePlay.beginSession(id: id)
+        game.sharePlay.receive(.joined, sessionID: id)
+        game.sharePlay.receiveParticipants(2, sessionID: id)
+        XCTAssertTrue(game.isMultiplayer)
+        XCTAssertTrue(game.sharePlay.isSynchronizing)
+        XCTAssertEqual(game.cupInstruction, L10n.tr("share.synchronizing"))
+        XCTAssertFalse(game.canStartRoll)
+        XCTAssertFalse(game.canToggleHold)
+        XCTAssertFalse(game.canCommitScore)
+        XCTAssertFalse(game.canStartNewGame)
+        XCTAssertFalse(game.beginCupRoll(for: .init(200)))
+        XCTAssertFalse(game.startNewGame())
+        game.sharePlay.updateGameReadiness(seatedPlayerCount: 2, localSeatAssigned: false)
+        XCTAssertFalse(game.sharePlay.isGameReady)
+        game.sharePlay.updateGameReadiness(seatedPlayerCount: 2, localSeatAssigned: true)
+        XCTAssertTrue(game.sharePlay.isGameReady)
+        XCTAssertTrue(game.canStartRoll)
+        game.sharePlay.updateGameReadiness(seatedPlayerCount: 1, localSeatAssigned: true)
+        XCTAssertFalse(game.canStartRoll)
+        game.sharePlay.leave()
+        settleGame(game)
+        XCTAssertTrue(game.canStartRoll)
+    }
+
 }

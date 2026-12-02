@@ -15,14 +15,16 @@ final class DiceCup: EntityEquipment {
     let entity: Entity
     let initialState: BaseEquipmentState
     private var rattle: AudioFileResource?
-    private let readyLight: ModelEntity
+    private var glowMaterials: [(Entity, ModelComponent)] = []
+    private var glowTime: Double = 0
+    private(set) var availabilityGlowIntensity: Float = 0
     var agitation: Float = 0
     var motionTime: Double = 0
 
     // Authored in metres with the origin at the bottom; +Y is the opening.
     static let height: Float = 0.0952
     static let radius: Float = 0.0408
-    static let dock = TableVisualState.Pose2D(position: .init(x: -0.18, z: 0.015), rotation: .zero)
+    static let dock = CupDock.initial.pose
     static let interiorCenters: [SIMD3<Float>] = [
         [-0.011, 0.022, -0.011], [0.011, 0.022, -0.011],
         [-0.011, 0.022, 0.011], [0.011, 0.022, 0.011], [0, 0.053, 0]
@@ -39,18 +41,45 @@ final class DiceCup: EntityEquipment {
                 .offsetBy(translation: [0, Self.height / 2, 0])],
             filter: .init(group: [], mask: [])))
         entity.components.set(HoverEffectComponent())
-        // A small status light on the outside leaves the delivered materials intact.
-        readyLight = ModelEntity(mesh: .generateSphere(radius: 0.003), materials: [UnlitMaterial(color: .systemMint)])
-        readyLight.position = [0, 0.073, Self.radius]
-        entity.addChild(readyLight)
-        readyLight.isEnabled = false
         addShadowRecursive(entity: entity)
         initialState = .init(parentID: .tableID, pose: Self.dock, entity: entity)
+        captureGlowMaterials(in: entity)
         rattle = try? AudioFileResource.load(named: "cup-rattle.wav", in: .main)
     }
 
-    func setReady(_ ready: Bool) { readyLight.isEnabled = ready }
     func playRattle() { if let rattle { entity.playAudio(rattle) } }
+
+    func updateAvailabilityGlow(isAvailable: Bool, deltaTime: Double,
+                                reduceMotion: Bool = UIAccessibility.isReduceMotionEnabled) {
+        guard isAvailable else {
+            glowTime = 0
+            if availabilityGlowIntensity != 0 {
+                for (entity, original) in glowMaterials { entity.components.set(original) }
+                availabilityGlowIntensity = 0
+            }
+            return
+        }
+        if deltaTime.isFinite { glowTime += min(1.0 / 30, max(0, deltaTime)) }
+        let pulse = Float(0.5 - 0.5 * cos(glowTime * 2 * .pi / 1.8))
+        let intensity: Float = reduceMotion ? 0.025 : 0.005 + 0.04 * pulse
+        guard abs(intensity - availabilityGlowIntensity) >= 0.002 else { return }
+        availabilityGlowIntensity = intensity
+        for (entity, original) in glowMaterials {
+            var model = original
+            model.materials = original.materials.map { material in
+                guard var pbr = material as? PhysicallyBasedMaterial else { return material }
+                pbr.emissiveColor = .init(color: .white)
+                pbr.emissiveIntensity = intensity
+                return pbr
+            }
+            entity.components.set(model)
+        }
+    }
+
+    private func captureGlowMaterials(in entity: Entity) {
+        if let model = entity.components[ModelComponent.self] { glowMaterials.append((entity, model)) }
+        for child in entity.children { captureGlowMaterials(in: child) }
+    }
 
     func layoutChildren(for snapshot: TableSnapshot, visualState: TableVisualState) -> any EquipmentLayout {
         let children = snapshot.equipmentIDs(childrenOf: id).sorted { $0.rawValue < $1.rawValue }
@@ -65,6 +94,8 @@ final class DiceCup: EntityEquipment {
                 position: SIMD3<Double>(center),
                 rotation: simd_quatd(angle: Double(sin(phase) * agitation * 0.16), axis: simd_normalize([1, 0.4, 0.7]))
             ))
+        // A separate visual follows a path through the mouth while the actual
+        // equipment immediately takes its synchronized position inside the cup.
         }, animationDuration: 0)
     }
 }

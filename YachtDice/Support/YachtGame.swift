@@ -19,6 +19,11 @@ final class YachtGame {
     let root = Entity()
     let dice: [Die]
 
+    private(set) var cupSide: CupSide
+    private(set) var cupDock = CupDock.initial
+    private var pendingCupDock: CupDock?
+    @ObservationIgnored private let cupPreferences: UserDefaults
+
     let cup: DiceCup
     let holdRack: HoldRack
 
@@ -53,6 +58,7 @@ final class YachtGame {
     private(set) var rollCount = 0
     private(set) var turnSeat: Int?
     private(set) var occupiedSeats: [Int] = []
+    private var localSeatPose: TableVisualState.Pose2D?
     private(set) var localSeat: Int?
 
     // True only on the device that is currently throwing the dice.
@@ -69,13 +75,18 @@ final class YachtGame {
     var scoreSheet: YachtScoreSheet { localScoreSheet }
     var heldDieIDs: Set<EquipmentIdentifier> { Set(heldDieIndices.map { dice[$0].id }) }
 
+    @ObservationIgnored private var presentationSubscription: EventSubscription?
+    @ObservationIgnored private var cupLoadingAnimation: CupLoadingAnimation?
+    @ObservationIgnored private var lastSharedStateLog = ""
     @ObservationIgnored private var tableObserver: TableObserver?
     @ObservationIgnored private var sharePlayTask: Task<Void, Never>?
     @ObservationIgnored private let playHoldFeedback: (Die) -> Void
     @ObservationIgnored private var appliedHeldMask: Set<Int> = []
 
     @MainActor
-    init(playHoldFeedback: @escaping (Die) -> Void = { $0.playHoldSound() }) {
+    init(playHoldFeedback: @escaping (Die) -> Void = { $0.playHoldSound() }, cupPreferences: UserDefaults = .standard) {
+        self.cupPreferences = cupPreferences
+        cupSide = CupSide.saved(in: cupPreferences)
         self.playHoldFeedback = playHoldFeedback
         root.name = "Yacht game root"
 
@@ -93,6 +104,7 @@ final class YachtGame {
         setup.add(equipment: cup)
         setup.add(equipment: holdRack)
         setup.register(action: BeginRollAction.self)
+        setup.register(action: SetCupDockAction.self)
         setup.register(action: CancelRollAction.self)
         setup.register(action: RecoverTurnAction.self)
         setup.add(counters: YachtCounters.all)
@@ -101,13 +113,16 @@ final class YachtGame {
         setup.register(action: CommitScoreAction.self)
         setup.register(action: NewGameAction.self)
 
-        tabletopGame = TabletopGame(tableSetup: setup, version: 1)
+        tabletopGame = TabletopGame(tableSetup: setup, version: 4)
+        let loading = CupLoadingAnimation(root: root, cup: cup, dice: dice)
+        cupLoadingAnimation = loading
 
         let observer = TableObserver()
         tabletopGame.addObserver(observer)
         tabletopGame.multiplayerDelegate = observer
         tableObserver = observer
         observer.game = self
+        sharePlay.onSessionChange = { [weak self] in self?.refresh() }
 
         #if DEBUG
         // Launch with `-HotSeatPlayers 2` (Scheme > Run > Arguments) to start in hot-seat mode.
@@ -138,7 +153,7 @@ final class YachtGame {
     }
 
     var isMultiplayer: Bool {
-        occupiedSeats.count > 1
+        sharePlay.hasSession || occupiedSeats.count > 1
     }
 
     var localScoreSheet: YachtScoreSheet {
@@ -150,7 +165,7 @@ final class YachtGame {
     }
 
     func playerName(forSeat seat: Int) -> String {
-        seat == localSeat && !isHotSeat ? "You" : "Player \(seat + 1)"
+        seat == localSeat && !isHotSeat ? L10n.tr("player.you") : L10n.tr("player.number", seat + 1)
     }
 
     // MARK: - Hot-seat test (Debug builds only)
@@ -175,7 +190,7 @@ final class YachtGame {
     // Seats the pretend players and lets this device act for whoever's turn it is.
     // Turned off while a real SharePlay session has other people at the table.
     private func applyHotSeat() {
-        isHotSeat = hotSeatPlayerCount > 1 && occupiedSeats.count <= 1
+        isHotSeat = !sharePlay.hasSession && hotSeatPlayerCount > 1 && occupiedSeats.count <= 1
         guard isHotSeat else {
             return
         }
@@ -201,15 +216,15 @@ final class YachtGame {
     }
 
     var canStartRoll: Bool {
-        isLocalTurn &&
-        !isRolling && pendingHeldIndices == nil &&
+        !sharePlay.blocksGameInput && isLocalTurn &&
+        !isRolling && pendingHeldIndices == nil && pendingCupDock == nil && !needsCupDockUpdate &&
         !isGameFinished &&
         rollCount < Self.maximumRollCount &&
         !rollableDice.isEmpty
     }
 
     var canToggleHold: Bool {
-        isLocalTurn &&
+        !sharePlay.blocksGameInput && isLocalTurn &&
         hasRolled &&
         !isRolling &&
         !isGameFinished &&
@@ -217,7 +232,7 @@ final class YachtGame {
     }
 
     var canCommitScore: Bool {
-        isLocalTurn &&
+        !sharePlay.blocksGameInput && isLocalTurn &&
         hasRolled &&
         !isRolling &&
         !isGameFinished
@@ -248,6 +263,39 @@ final class YachtGame {
             return false
         }
         return heldDieIndices.contains(index)
+    }
+
+    // MARK: - Cup placement
+
+    private var preferredCupDock: CupDock? {
+        guard isLocalTurn, let localSeat else { return nil }
+        if isHotSeat { return CupDock(seat: 0, side: cupSide) }
+        let heading = localSeatPose.flatMap { pose in sharePlay.participantPlacement?.headingDegrees(tableSeat: pose) }
+        return CupDock(seat: localSeat, side: cupSide, headingDegrees: heading)
+    }
+
+    private var needsCupDockUpdate: Bool {
+        preferredCupDock.map { $0 != cupDock } ?? false
+    }
+
+    var canChangeCupSide: Bool { !isRolling && pendingCupDock == nil }
+
+    func setCupSide(_ side: CupSide) {
+        guard canChangeCupSide, cupSide != side else { return }
+        cupSide = side
+        cupPreferences.set(side.rawValue, forKey: CupSide.preferenceKey)
+        synchronizeCupDockIfNeeded()
+    }
+
+    private func synchronizeCupDockIfNeeded() {
+        guard !sharePlay.blocksGameInput, !isRolling, pendingCupDock == nil, let localSeat,
+              let dock = preferredCupDock, dock != cupDock else { return }
+        pendingCupDock = dock
+        tabletopGame.addAction(SetCupDockAction(seat: localSeat, generation: sharedGeneration, dock: dock))
+    }
+
+    func discardCupDockChange(_ dock: CupDock) {
+        if pendingCupDock == dock { pendingCupDock = nil }
     }
 
     // MARK: - Actions
@@ -359,7 +407,7 @@ final class YachtGame {
     }
 
     var canStartNewGame: Bool {
-        !isResetting && (occupiedSeats.first ?? localSeat) != nil
+        !sharePlay.blocksGameInput && !isResetting && (occupiedSeats.first ?? localSeat) != nil
     }
 
     @discardableResult
@@ -392,6 +440,22 @@ final class YachtGame {
         Task { @MainActor in
             for id in ids { tabletop.cancelInteraction(matching: id) }
         }
+    }
+
+    func installPresentationUpdates(content: RealityViewContent) {
+        presentationSubscription?.cancel()
+        presentationSubscription = content.subscribe(to: SceneEvents.Update.self) { [weak self] event in
+            guard let self else { return }
+            self.tabletopGame.withCurrentSnapshot { snapshot in
+                self.cupLoadingAnimation?.update(deltaTime: event.deltaTime, snapshot: snapshot)
+            }
+            self.cup.updateAvailabilityGlow(isAvailable: self.canStartRoll, deltaTime: event.deltaTime)
+        }
+    }
+
+    func prepareCupLoading(_ dice: [Die]) {
+        cup.updateAvailabilityGlow(isAvailable: false, deltaTime: 0)
+        cupLoadingAnimation?.prepare(dice)
     }
 
     func repositionTable(
@@ -433,6 +497,13 @@ final class YachtGame {
     private func read(_ snapshot: TableSnapshot) {
         let previousGeneration = sharedGeneration
         sharedGeneration = snapshot.counter(matching: YachtCounters.generation)?.value ?? 0
+        cupDock = CupDock(
+            seat: Int(snapshot.counter(matching: YachtCounters.cupDockSeat)?.value ?? 0),
+            side: CupSide(rawValue: snapshot.counter(matching: YachtCounters.cupDockSide)?.value ?? 1) ?? .right,
+            headingDegrees: snapshot.counter(matching: YachtCounters.cupDockHeading)?.value ?? 0)
+        if pendingCupDock == cupDock || previousGeneration != sharedGeneration {
+            pendingCupDock = nil
+        }
         let rolling = snapshot.counter(matching: YachtCounters.rollingSeat)?.value ?? -1
         sharedRollingSeat = rolling >= 0 ? Int(rolling) : nil
         rollCount = Int(snapshot.counter(matching: YachtCounters.rollCount)?.value ?? 0)
@@ -451,11 +522,22 @@ final class YachtGame {
             .filter { $0.1.playerID != nil }
             .map { $0.0.id.rawValue }
             .sorted()
-        localSeat = snapshot.seat(of: PlayerSeat.self, for: tabletopGame.localPlayer)?.0.id.rawValue
+        let ownSeat = snapshot.seat(of: PlayerSeat.self, for: tabletopGame.localPlayer)
+        localSeat = ownSeat?.0.id.rawValue
+        localSeatPose = ownSeat?.1.pose
         turnSeat = snapshot.turn.first?.rawValue
 
         #if DEBUG
         applyHotSeat()
+        #endif
+
+        sharePlay.updateGameReadiness(seatedPlayerCount: occupiedSeats.count, localSeatAssigned: localSeat != nil)
+        #if DEBUG
+        let stateSummary = "session=\(sharePlay.hasSession) participants=\(sharePlay.participantCount) seats=\(occupiedSeats) local=\(String(describing: localSeat)) turn=\(String(describing: turnSeat)) ready=\(sharePlay.isGameReady) generation=\(sharedGeneration)"
+        if stateSummary != lastSharedStateLog {
+            lastSharedStateLog = stateSummary
+            FileHandle.standardOutput.write(Data("SHAREPLAY_BOARD \(stateSummary)\n".utf8))
+        }
         #endif
 
         var sheets: [Int: YachtScoreSheet] = [:]
@@ -482,7 +564,7 @@ final class YachtGame {
         if completedResult == nil && isGameFinished {
             completedResult = YachtGameResult(
                 scores: occupiedSeats.map {
-                    .init(seat: $0, name: "Player \($0 + 1)", total: scoreSheet(forSeat: $0).totalScore)
+                    .init(seat: $0, total: scoreSheet(forSeat: $0).totalScore)
                 },
                 localSeat: isHotSeat ? nil : localSeat
             )
@@ -512,6 +594,7 @@ final class YachtGame {
         }
 
         repairTurnIfNeeded()
+        synchronizeCupDockIfNeeded()
     }
 
     private static func scoreSheet(seat: Int, in snapshot: TableSnapshot, diceCount: Int) -> YachtScoreSheet {
@@ -550,7 +633,7 @@ final class YachtGame {
     // whose turn it was left. Only the lowest seated player does this, so the
     // devices don't race each other.
     private func repairTurnIfNeeded() {
-        guard let localSeat,
+        guard !sharePlay.blocksGameInput, let localSeat,
               localSeat == occupiedSeats.first else {
             return
         }
@@ -565,7 +648,8 @@ final class YachtGame {
         } else {
             next = localSeat
         }
-        tabletopGame.addAction(RecoverTurnAction(nextSeat: next))
+        tabletopGame.addAction(RecoverTurnAction(nextSeat: next, generation: sharedGeneration,
+                                                  previousTurn: turnSeat ?? -1))
     }
     func makeInteraction(for value: TabletopInteraction.Value) -> any TabletopInteraction.Delegate {
         if value.startingEquipmentID == .cupID {
@@ -576,7 +660,7 @@ final class YachtGame {
 
     @discardableResult
     func beginCupRoll(for interactionID: TabletopInteraction.Identifier) -> Bool {
-        guard !isResetting, activeRollID == nil,
+        guard !sharePlay.blocksGameInput, !isResetting, activeRollID == nil,
               pendingCupInteractionID == nil || pendingCupInteractionID == interactionID,
               isLocalTurn, !isGameFinished, rollCount < Self.maximumRollCount,
               !rollableDice.isEmpty else { return false }
@@ -590,7 +674,6 @@ final class YachtGame {
         let continuing = cupInputSource == .automaticPour
         cupPhase = continuing ? .pouring : .shaking
         cupShakeCount = continuing ? CupMotionTracker.requiredShakes : 0
-        cup.setReady(false)
         return true
     }
 
@@ -607,7 +690,6 @@ final class YachtGame {
         cupIsOverBoard = overBoard
         let ready = shakes >= CupMotionTracker.requiredShakes
         cupPhase = ready ? .ready : .shaking
-        cup.setReady(ready)
     }
 
     func markCupPouring(for interactionID: TabletopInteraction.Identifier) {
@@ -705,7 +787,7 @@ final class YachtGame {
             tabletopGame.addAction(.moveEquipment(matching: die.id, childOf: state.parentID))
             tabletopGame.addAction(.updateEquipment(die, state: state))
         }
-        if !loadedCupStates.isEmpty { tabletopGame.addAction(.updateEquipment(cup, state: cup.initialState)) }
+        if !loadedCupStates.isEmpty { tabletopGame.addAction(.updateEquipment(cup, pose: cupDock.pose)) }
         loadedCupStates.removeAll()
     }
 
@@ -721,26 +803,27 @@ final class YachtGame {
     }
 
     var cupInstruction: String {
-        if !isLocalTurn { return "다른 플레이어의 차례예요." }
-        if isGameFinished { return "게임이 끝났습니다. New Game으로 다시 시작하세요." }
+        if sharePlay.blocksGameInput { return sharePlay.issue ?? sharePlay.title }
+        if !isLocalTurn, let turnSeat { return L10n.tr("cup.otherTurn", playerName(forSeat: turnSeat)) }
+        if isGameFinished { return L10n.tr("cup.gameOver") }
         switch cupPhase {
-        case .shaking: return "통을 좌우로 흔드세요. \(cupShakeCount) / \(CupMotionTracker.requiredShakes)"
+        case .shaking: return L10n.tr("cup.shake", cupShakeCount, CupMotionTracker.requiredShakes)
         case .ready:
-            return "준비됐어요. 잠깐 멈추거나 손을 놓으면 주사위가 굴러갑니다."
-        case .pouring: return "주사위가 굴러가고 있어요. 잠시 기다려 주세요."
+            return L10n.tr("cup.ready")
+        case .pouring: return L10n.tr("cup.rolling")
         case .idle:
-            if isRolling { return "주사위가 멈출 때까지 기다려 주세요." }
-            if rollCount >= Self.maximumRollCount || rollableDice.isEmpty { return "점수판에서 기록할 항목을 선택하세요." }
-            return "통을 잡아 흔들어 주사위를 섞어보세요"
+            if isRolling { return L10n.tr("cup.wait") }
+            if rollCount >= Self.maximumRollCount || rollableDice.isEmpty { return L10n.tr("cup.score") }
+            return L10n.tr("cup.idle")
         }
     }
 
     private func resetCupFeedback() {
+        cupLoadingAnimation?.cancel()
         cancelAutomaticPourTask()
         cupPhase = .idle
         cupShakeCount = 0
         cupIsOverBoard = false
-        cup.setReady(false)
         cup.agitation = 0
         cupInputSource = nil
         handCupSample = nil
@@ -772,6 +855,7 @@ private final class TableObserver: TabletopGame.Observer, TabletopGame.Multiplay
     }
 
     func actionWasRolledBack(_ action: some TabletopAction, snapshot: TableSnapshot) {
+        if let placement = SetCupDockAction(from: action) { game?.discardCupDockChange(placement.dock) }
         if NewGameAction(from: action) != nil { game?.finishRestartRequest() }
         if let hold = ToggleHoldAction(from: action) { game?.discardHoldChange(seat: hold.seat) }
         if let start = BeginRollAction(from: action) {
@@ -781,6 +865,7 @@ private final class TableObserver: TabletopGame.Observer, TabletopGame.Multiplay
     }
 
     func actionWasDiscarded(_ action: some TabletopAction) {
+        if let placement = SetCupDockAction(from: action) { game?.discardCupDockChange(placement.dock) }
         if NewGameAction(from: action) != nil {
             game?.finishRestartRequest()
             game?.refresh()
@@ -796,6 +881,9 @@ private final class TableObserver: TabletopGame.Observer, TabletopGame.Multiplay
     }
 
     func playerJoined(_ playerID: PlayerIdentifier) {
+        #if DEBUG
+        FileHandle.standardOutput.write(Data("SHAREPLAY_PLAYER_JOINED\n".utf8))
+        #endif
         game?.refresh()
     }
 
@@ -805,6 +893,9 @@ private final class TableObserver: TabletopGame.Observer, TabletopGame.Multiplay
 
     // After joining someone else's game, take a free seat at their table.
     func joinAccepted() {
+        #if DEBUG
+        FileHandle.standardOutput.write(Data("SHAREPLAY_GAME_JOIN_ACCEPTED\n".utf8))
+        #endif
         game?.tabletopGame.claimAnySeat()
         game?.refresh()
     }

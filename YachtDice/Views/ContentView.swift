@@ -29,6 +29,7 @@ struct ContentView: View {
         GeometryReader3D { proxy3D in
             RealityView { (content: inout RealityViewContent) in
                 content.entities.append(game.root)
+                game.installPresentationUpdates(content: content)
                 game.repositionTable(
                     content: content,
                     proxy: proxy3D
@@ -60,9 +61,9 @@ struct ContentView: View {
                 // The roll on the table belongs to the player whose turn it is.
                 previews: shownSeat == game.turnSeat ? game.yachtScorePreviews : [:],
                 canCommitScore: shownSeat == game.localSeat && game.canCommitScore,
-                title: game.isMultiplayer
-                    ? "\(game.playerName(forSeat: shownSeat)) · Score Sheet"
-                    : "Yacht Score Sheet",
+                title: game.sharePlay.blocksGameInput ? L10n.tr("share.scoreTitle") : game.isMultiplayer
+                    ? L10n.tr("score.playerTitle", game.playerName(forSeat: shownSeat))
+                    : L10n.tr("score.title"),
                 players: game.occupiedSeats.map { seat in
                     ScoreSheetPlayer(
                         seat: seat,
@@ -122,21 +123,6 @@ struct ContentView: View {
             // Leave the system move/close controls immediately below it unobstructed.
             .padding(.bottom, 16)
         }
-        #if DEBUG
-        .ornament(
-            attachmentAnchor: .scene(.top),
-            contentAlignment: .bottom
-        ) {
-            HotSeatTestView(
-                playerCount: game.hotSeatPlayerCount,
-                isEnabled: !game.isRolling && !game.sharePlay.hasSession && !game.sharePlay.isStarting,
-                onSelect: { count in
-                    pickedSeat = nil
-                    game.setHotSeatPlayerCount(count)
-                }
-            )
-        }
-        #endif
         .onChange(of: game.completedResult?.id, initial: true) { _, resultID in
             if resultID != nil { showResult() }
             else { dismissWindow(id: GameWindow.resultID) }
@@ -226,7 +212,8 @@ struct ContentView: View {
                 try? await Task.sleep(for: .seconds(1))
                 await CupSmokeTest.run(game: game, releaseWhenReady: true)
             } else if ProcessInfo.processInfo.arguments.contains("--hand-input-demo") {
-                try? await Task.sleep(for: .seconds(1))
+                // Let the system finish presenting the volume before visual checks.
+                try? await Task.sleep(for: .seconds(3))
                 await CupSmokeTest.run(game: game)
             } else if ProcessInfo.processInfo.arguments.contains("--cup-demo") || ProcessInfo.processInfo.arguments.contains("--cup-handoff-demo") {
                 try? await Task.sleep(for: .seconds(1))
@@ -237,10 +224,12 @@ struct ContentView: View {
         }
     }
     private var turnTitle: String? {
+        if game.sharePlay.blocksGameInput { return game.sharePlay.title }
         guard game.isMultiplayer, !game.isGameFinished, let turnSeat = game.turnSeat else {
             return nil
         }
-        return game.isLocalTurn && !game.isHotSeat ? "Your turn" : "\(game.playerName(forSeat: turnSeat))'s turn"
+        let turn = game.isLocalTurn && !game.isHotSeat ? L10n.tr("turn.mine") : L10n.tr("turn.player", game.playerName(forSeat: turnSeat))
+        return game.sharePlay.hasSession ? "\(L10n.people(game.occupiedSeats.count)) · \(turn)" : turn
     }
 
     private func showResult() {

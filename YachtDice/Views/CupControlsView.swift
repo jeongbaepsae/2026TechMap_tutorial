@@ -20,7 +20,7 @@ struct CupControlsView: View {
                         Image(systemName: "shareplay")
                             .font(.title3)
                             .foregroundStyle(game.sharePlay.issue != nil ? Color.orange :
-                                             game.sharePlay.phase == .connected ? Color.accentColor : Color.primary)
+                                             game.sharePlay.isGameReady ? Color.accentColor : Color.primary)
                             .frame(width: 44, height: 44)
                             .overlay(alignment: .topTrailing) {
                                 if game.sharePlay.issue != nil {
@@ -48,8 +48,8 @@ struct CupControlsView: View {
                             }
                     }
                     .buttonStyle(YachtTileButtonStyle(fill: Color.primary.opacity(0.08), border: .clear))
-                    .accessibilityLabel("설정")
-                    .accessibilityHint(game.handInputIssue == nil ? "손으로 잡기 설정" : "손 사용에 확인이 필요합니다")
+                    .accessibilityLabel(L10n.tr("settings.title"))
+                    .accessibilityHint(game.handInputIssue == nil ? L10n.tr("settings.handHint") : L10n.tr("settings.issueHint"))
                     .accessibilityIdentifier("game.settings")
                     .popover(isPresented: $showingSettings) {
                         GameSettingsView().environment(game)
@@ -64,7 +64,7 @@ struct CupControlsView: View {
                 }
             }
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel("흔들기 \(game.cupShakeCount) / \(CupMotionTracker.requiredShakes)")
+            .accessibilityLabel(L10n.tr("cup.progress", game.cupShakeCount, CupMotionTracker.requiredShakes))
         }
         .task {
             #if DEBUG

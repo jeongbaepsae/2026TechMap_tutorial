@@ -29,29 +29,29 @@ enum YachtCategory: String, CaseIterable, Identifiable, Hashable {
     var title: String {
         switch self {
         case .aces:
-            "Aces"
+            L10n.tr("category.aces")
         case .deuces:
-            "Deuces"
+            L10n.tr("category.deuces")
         case .threes:
-            "Threes"
+            L10n.tr("category.threes")
         case .fours:
-            "Fours"
+            L10n.tr("category.fours")
         case .fives:
-            "Fives"
+            L10n.tr("category.fives")
         case .sixes:
-            "Sixes"
+            L10n.tr("category.sixes")
         case .choice:
-            "Choice"
+            L10n.tr("category.choice")
         case .fourOfAKind:
-            "Four of a Kind"
+            L10n.tr("category.fourOfAKind")
         case .fullHouse:
-            "Full House"
+            L10n.tr("category.fullHouse")
         case .smallStraight:
-            "Small Straight"
+            L10n.tr("category.smallStraight")
         case .largeStraight:
-            "Large Straight"
+            L10n.tr("category.largeStraight")
         case .yacht:
-            "Yacht"
+            L10n.tr("category.yacht")
         }
     }
 

@@ -15,9 +15,9 @@ struct GameLaunchView: View {
 
     var body: some View {
         VStack(spacing: 12) {
-            ProgressView("게임판을 여는 중…")
+            ProgressView(L10n.tr("launch.loading"))
             if canRetry {
-                Button("다시 열기") { openTable() }
+                Button(L10n.tr("launch.retry")) { openTable() }
             }
         }
         .padding(20)

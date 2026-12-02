@@ -1,7 +1,8 @@
 import Foundation
 import Observation
 import Combine
-import GroupActivities
+@preconcurrency import GroupActivities
+internal import Spatial
 
 /// Connection feedback comes from GroupSession, never the local hot-seat count.
 @MainActor @Observable
@@ -10,9 +11,26 @@ final class SharePlayStatus {
 
     private(set) var phase: Phase = .idle
     private(set) var participantCount = 0
-    private(set) var issue: String?
+    private(set) var seatedPlayerCount = 0
+    private(set) var localSeatAssigned = false
+    var isGameReady: Bool {
+        hasSession && joined && phase == .connected && localSeatAssigned &&
+        participantCount > 1 && seatedPlayerCount >= min(participantCount, YachtCounters.seatCount)
+    }
+    var blocksGameInput: Bool { hasSession && !isGameReady }
+    var isSynchronizing: Bool { hasSession && phase == .connected && !isGameReady }
+
+    func updateGameReadiness(seatedPlayerCount: Int, localSeatAssigned: Bool) {
+        self.seatedPlayerCount = seatedPlayerCount
+        self.localSeatAssigned = localSeatAssigned
+    }
+    private var issueKey: String?
+    var issue: String? { issueKey.map { L10n.tr($0) } }
+    private(set) var participantPlacement: ParticipantPlacement?
+    @ObservationIgnored private var placementTask: Task<Void, Never>?
     private(set) var sessionID: UUID?
     private var joined = false
+    @ObservationIgnored var onSessionChange: (() -> Void)?
     @ObservationIgnored private var session: GroupSession<YachtDiceActivity>?
     @ObservationIgnored private var subscriptions: Set<AnyCancellable> = []
     @ObservationIgnored private var requestID: UUID?
@@ -22,12 +40,12 @@ final class SharePlayStatus {
     var isStarting: Bool { phase == .starting }
     var title: String {
         switch phase {
-        case .idle: "함께 플레이하기"
-        case .starting: "연결 중…"
-        case .waiting: "상대방의 참여를 기다리고 있어요"
-        case .connected: "SharePlay 연결됨"
-        case .ended: "SharePlay 연결이 종료됐어요"
-        case .failed: "SharePlay를 연결하지 못했어요"
+        case .idle: L10n.tr("share.idle")
+        case .starting: L10n.tr("share.starting")
+        case .waiting: L10n.tr("share.waiting")
+        case .connected: L10n.tr(isGameReady ? "share.connected" : "share.synchronizing")
+        case .ended: L10n.tr("share.ended")
+        case .failed: L10n.tr("share.failed")
         }
     }
 
@@ -39,7 +57,7 @@ final class SharePlayStatus {
         let request = UUID()
         requestID = request
         phase = .starting
-        issue = nil
+        issueKey = nil
         timeoutTask?.cancel()
         timeoutTask = Task { [weak self] in
             do { try await Task.sleep(for: .seconds(20)) } catch { return }
@@ -51,11 +69,11 @@ final class SharePlayStatus {
             // must not replace the state of a successfully joined session.
             guard requestID == request else { return }
             if !activated {
-                activationFailed("공유를 시작하지 못했어요. 상대방과 연결된 상태인지 확인하고 다시 시도해 주세요.")
+                activationFailed("share.error.activation")
             }
         } catch {
             guard requestID == request else { return }
-            activationFailed(error.localizedDescription)
+            activationFailed(errorKey(error, fallback: "share.error.activation"))
         }
     }
 
@@ -63,12 +81,12 @@ final class SharePlayStatus {
         requestID = nil
         timeoutTask?.cancel()
         phase = .failed
-        issue = reason
+        issueKey = reason
     }
 
     private func activationTimedOut(request: UUID) {
         guard requestID == request, !hasSession else { return }
-        activationFailed("연결 응답이 없어요. FaceTime 또는 근처 공유 상태를 확인하고 다시 시도해 주세요.")
+        activationFailed("share.error.timeout")
     }
 
     func observe(_ session: GroupSession<YachtDiceActivity>) {
@@ -83,19 +101,48 @@ final class SharePlayStatus {
             let count = participants.count
             Task { @MainActor [weak self] in self?.receiveParticipants(count, sessionID: id) }
         }.store(in: &subscriptions)
+        placementTask = Task { @MainActor [weak self] in
+            guard let coordinator = await session.systemCoordinator,
+                  !Task.isCancelled, self?.sessionID == id else { return }
+            @MainActor func receive(_ state: SystemCoordinator.ParticipantState) {
+                self?.receivePlacement(participant: state.pose, assignedSeat: state.seat?.pose, sessionID: id)
+            }
+            receive(coordinator.localParticipantState)
+            for await state in coordinator.localParticipantStates {
+                guard !Task.isCancelled, self?.sessionID == id else { return }
+                receive(state)
+            }
+        }
+    }
+
+    func receivePlacement(participant: Pose3D?, assignedSeat: Pose3D?, sessionID id: UUID) {
+        guard sessionID == id else { return }
+        let placement = participant.flatMap { person in assignedSeat.map { ParticipantPlacement(participant: person, assignedSeat: $0) } }
+        guard placement != participantPlacement else { return }
+        participantPlacement = placement
+        onSessionChange?()
+        #if DEBUG
+        FileHandle.standardOutput.write(Data("SHAREPLAY_PARTICIPANT_PLACEMENT available=\(placement != nil)\n".utf8))
+        #endif
     }
 
     func beginSession(id: UUID) {
+        defer { onSessionChange?() }
         requestID = nil
         timeoutTask?.cancel()
+        placementTask?.cancel()
+        participantPlacement = nil
         sessionID = id
         joined = false
         participantCount = 0
-        issue = nil
+        seatedPlayerCount = 0
+        localSeatAssigned = false
+        issueKey = nil
         phase = .starting
     }
 
     func receive(_ state: GroupSession<YachtDiceActivity>.State, sessionID id: UUID) {
+        defer { onSessionChange?() }
         guard sessionID == id else { return }
         switch state {
         case .waiting:
@@ -105,13 +152,14 @@ final class SharePlayStatus {
             joined = true
             if phase != .failed { phase = participantCount > 1 ? .connected : .waiting }
         case .invalidated(let reason):
-            finishSession(reason: reason.localizedDescription)
+            finishSession(reason: errorKey(reason, fallback: "share.error.ended"))
         @unknown default:
-            finishSession(reason: "연결 상태를 확인할 수 없어요. 다시 연결해 주세요.")
+            finishSession(reason: "share.error.unknown")
         }
     }
 
     func receiveParticipants(_ count: Int, sessionID id: UUID) {
+        defer { onSessionChange?() }
         guard sessionID == id else { return }
         participantCount = max(0, count)
         if joined && phase != .failed {
@@ -122,12 +170,26 @@ final class SharePlayStatus {
     func reportGameFailure(_ error: any Error) {
         guard hasSession else { return }
         phase = .failed
-        issue = "게임판 연결에 실패했어요. \(error.localizedDescription)"
+        issueKey = errorKey(error, fallback: "share.error.game")
     }
 
     func reportRejectedPlayer(_ error: any Error) {
         guard hasSession else { return }
-        issue = "플레이어가 게임에 참여하지 못했어요. \(error.localizedDescription)"
+        issueKey = errorKey(error, fallback: "share.error.player")
+    }
+
+    // System error descriptions use the device language, which may differ from
+    // the in-app choice. Show localized recovery advice and keep details in logs.
+    private func errorKey(_ error: any Error, fallback: String) -> String {
+        #if DEBUG
+        FileHandle.standardOutput.write(Data("SHAREPLAY_ERROR \(error)\n".utf8))
+        #endif
+        let nsError = error as NSError
+        if error is CancellationError || (nsError.domain == NSURLErrorDomain && nsError.code == NSURLErrorCancelled) {
+            return "share.error.cancelled"
+        }
+        if nsError.domain == NSURLErrorDomain { return "share.error.network" }
+        return fallback
     }
 
     func leave() {
@@ -136,12 +198,18 @@ final class SharePlayStatus {
     }
 
     private func finishSession(reason: String?) {
+        defer { onSessionChange?() }
         subscriptions.removeAll()
         session = nil
+        placementTask?.cancel()
+        placementTask = nil
+        participantPlacement = nil
         sessionID = nil
         joined = false
         participantCount = 0
+        seatedPlayerCount = 0
+        localSeatAssigned = false
         phase = .ended
-        issue = reason
+        issueKey = reason
     }
 }

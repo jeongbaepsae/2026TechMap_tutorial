@@ -127,9 +127,9 @@ The bottom result/control ornament anchors its bottom edge to `.scene(.bottomFro
 
 Use the SharePlay button in the results panel to share the game. Up to four seated players take turns, each with a separate score sheet. Only the current player can grab the cup, hold dice, or record a score. Recording a score releases the held dice and advances to the next unfinished player.
 
-Roll ownership, roll count, holds, scores, and restart generation are TabletopKit shared state. Cup pickup waits for queued hold changes before loading dice. Custom actions update both the hold mask and equipment parent, so other participants see the same pocket layout. Restart invalidates old roll completions; leaving hand mode on a spectator device does not cancel the current player's roll. If the active player leaves, the remaining players recover the turn and release its roll lock. This integration uses TabletopKit game version 1; all participants need the same app build.
+Roll ownership, roll count, holds, scores, and restart generation are TabletopKit shared state. Cup pickup waits for queued hold changes before loading dice. Custom actions update both the hold mask and equipment parent, so other participants see the same pocket layout. Restart invalidates old roll completions; leaving hand mode on a spectator device does not cancel the current player's roll. If the active player leaves, the remaining players recover the turn and release its roll lock. This integration uses TabletopKit game version 4; all participants need the same app build.
 
-Debug builds provide a hot-seat player selector for local turn testing. `--shareplay-smoke` exercises two local players through real cup physics, holding, separate scoring, and return of the turn. This is not a network SharePlay test. The existing `--cup-release-demo` and `--cup-handoff-demo` cover release and automatic-pour handoff.
+The on-screen hot-seat debug bar is removed. Local turn testing remains available with the Debug launch argument `-HotSeatPlayers 2`. `--shareplay-smoke` exercises two local players through real cup physics, holding, separate scoring, and return of the turn. This is not a network SharePlay test. The existing `--cup-release-demo` and `--cup-handoff-demo` cover release and automatic-pour handoff.
 
 Before an exhibition or distribution, use two Vision Pro devices and FaceTime to verify invitation/joining, remote cup/dice movement, hold/release, scores and turn changes, restart during a roll, participant departure, and rejoining. Physical hand tracking and network session behavior cannot be certified by the Simulator/hot-seat checks.
 
@@ -151,6 +151,40 @@ Debug argument `--settings-smoke` opens the settings popover; combine it with `-
 
 The SharePlay icon beside settings opens a compact connection popover. It explains installing the same build and connecting over FaceTime or nearby sharing first. `GroupStateObserver` enables the start action only when sharing is available; `activate()` failures are displayed instead of silently returning to the game. An unanswered activation gets a retry message after 20 seconds.
 
-Connection state and participant count come from `GroupSession`, independently of the hot-seat selector. The popover distinguishes starting, waiting for another participant, connected, and ended sessions, and displays session/game-join errors. The toolbar icon turns blue while connected and orange when attention is needed, without changing the bottom panel height. Leaving affects only the local participant. Hot-seat must be Off before starting SharePlay and is disabled while a session is active; incoming sessions also turn it off.
+Connection state and participant count come from `GroupSession`, independently of local hot-seat testing. The popover distinguishes starting, waiting for another participant, connected, and ended sessions, and displays session/game-join errors. The toolbar icon turns blue while connected and orange when attention is needed, without changing the bottom panel height. Leaving affects only the local participant. Hot-seat testing must be off before starting SharePlay; incoming sessions also turn it off.
 
 `--shareplay-status-smoke` opens the connection popover in Simulator. State tests cover activation failure, late responses, session replacement, and participant departure; these do not establish two-device network success.
+
+
+### Cup position
+
+The cup starts on the player's right. Settings → 컵 위치 selects left or right and saves the preference on this device. Placement cannot change during pickup, shaking, pouring, or a pending move. Rolls, cancellation, score entry, and New Game return the cup to its selected dock.
+
+In SharePlay the single shared cup moves beside the active player's seat, using that player's saved preference. The dock is 18 cm to the selected side and 16.5 cm toward the active seat from the board center (15 cm closer than before). The cup has no readiness light; readiness remains visible in the bottom panel. Other players' preferences wait for their turn. The dock pose is rotated into that seat's frame and synchronized through a validated custom action; local rendering is not offset independently. Hot-seat keeps the front-facing dock for every simulated player. Shared game version 4 includes participant-relative cup headings and deterministic turn recovery; all participants must install this build.
+
+
+### Language and branding
+
+The displayed app/SharePlay name is **LEGEND DICE**; bundle and activity identifiers remain stable. Settings → Language offers System Settings (default), 한국어, and English. The device-local choice persists and updates all open game/result views without recreating the game. Korean and English app copy lives in `YachtDice/ko.lproj/Localizable.strings` and `YachtDice/en.lproj/Localizable.strings`. `InfoPlist.strings` localizes the system hand-tracking permission explanation; system-owned dialogs follow the system/app OS language, not this in-app override.
+
+GroupActivities Participant provides a session identifier, not an Apple Account/FaceTime display name. No new sign-in, entitlement, or name entry is added. The app consistently uses localized You/Player N labels, including turn instructions and final standings. Finished results retain scores but resolve fallback player names and ranks at display time, so switching languages never leaves old-language names behind.
+
+Korean copy uses 통, 선택, 새 게임, 나, and 손 사용 consistently. SharePlay errors store message keys and render translated recovery advice; raw system errors stay in debug diagnostics to avoid mixing device-language errors into the selected app language.
+
+Debug launch `--settings-smoke --language-switch-smoke` switches Korean → English with settings open, restores the original preference, and logs whether the game generation/roll count stayed intact.
+
+
+### SharePlay join recovery
+
+Version 3 removes live seat/player queries from `RecoverTurnAction.validate`: joining peers can replay this action while their player list is still empty. Recovery now validates the shared generation and previous turn; the sender checks which player has left before submitting it. Both devices must install the current version 4 of the game rules.
+
+GroupSession participation alone no longer unlocks gameplay. The UI shows game synchronization until all expected seats and the local seat are assigned, then shows player score tabs and player count/turn status. `SharePlayNetworkTests` exchanges real TabletopKit protocol messages between two independent games in memory and verifies history replay, different seats, shared rolls, scores, and turn handoff. Physical SharePlay/spatial Persona behavior still requires two-device validation.
+
+Cup availability uses a low-intensity neutral shimmer, preserving the original blue lining and dark shell rather than tinting the entire cup blue.
+
+
+### Cup side for nearby participants
+
+A nearby participant's physical position can differ from their assigned TabletopKit seat. `ParticipantPlacement` maps `SystemCoordinator.ParticipantState.pose` into the table frame using the assigned spatial seat and the matching TabletopKit seat. Cup left/right is based on that position around the board, independent of where the person looks. The active player's heading is quantized to degrees and shared via `cupDockHeading`; all devices use it for placement, cancel, and restart. Missing spatial data falls back to the assigned seat. Hot-seat retains the front-facing view.
+
+The system updates these poses at session/seat changes and recentering, not continuously. After physically moving to another side of the board, recenter with the Digital Crown. Placement changes wait until the player's turn and do not move a cup during a roll. Version 4 requires updating both devices before reconnecting.

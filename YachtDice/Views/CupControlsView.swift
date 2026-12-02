@@ -4,6 +4,7 @@ import SwiftUI
 struct CupControlsView: View {
     @Environment(YachtGame.self) private var game
     @State private var showingSettings = false
+    @State private var showingSharePlay = false
 
     var body: some View {
         VStack(spacing: 6) {
@@ -15,18 +16,25 @@ struct CupControlsView: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
 
                 HStack(spacing: 8) {
-                    ShareLink(
-                        item: YachtDiceActivity(),
-                        preview: SharePreview("Yacht Dice", image: Image("SharePlayIcon"), icon: Image("SharePlayIcon"))
-                    ) {
+                    Button { showingSharePlay.toggle() } label: {
                         Image(systemName: "shareplay")
                             .font(.title3)
-                            .foregroundStyle(Color.primary)
+                            .foregroundStyle(game.sharePlay.issue != nil ? Color.orange :
+                                             game.sharePlay.phase == .connected ? Color.accentColor : Color.primary)
                             .frame(width: 44, height: 44)
+                            .overlay(alignment: .topTrailing) {
+                                if game.sharePlay.issue != nil {
+                                    Circle().fill(.orange).frame(width: 7, height: 7).padding(5)
+                                }
+                            }
                     }
                     .buttonStyle(YachtTileButtonStyle(fill: Color.primary.opacity(0.08), border: .clear))
                     .accessibilityLabel("SharePlay")
+                    .accessibilityValue(game.sharePlay.title)
                     .accessibilityIdentifier("game.sharePlay")
+                    .popover(isPresented: $showingSharePlay, arrowEdge: .bottom) {
+                        SharePlayView().environment(game)
+                    }
 
                     Button { showingSettings.toggle() } label: {
                         Image(systemName: "gearshape.fill")
@@ -60,6 +68,10 @@ struct CupControlsView: View {
         }
         .task {
             #if DEBUG
+            if ProcessInfo.processInfo.arguments.contains("--shareplay-status-smoke") {
+                try? await Task.sleep(for: .seconds(2))
+                showingSharePlay = true
+            }
             if ProcessInfo.processInfo.arguments.contains("--settings-smoke") {
                 try? await Task.sleep(for: .seconds(2))
                 guard !Task.isCancelled else { return }

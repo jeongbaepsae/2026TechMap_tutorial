@@ -145,3 +145,12 @@ The compact lower panel keeps the dice title on the left and its selection guida
 Debug launch arguments `--results-smoke` and `--results-solo-smoke` exercise cup physics, panel states, and automatic four-player/solo result presentation. `RESULTS_PANEL_SIZE` logs geometry changes and `RESULT_WINDOW_OPENED` confirms presentation. Add `--restart-from-results` to exercise the same restart handler as the result button and check `RESULTS_SMOKE_RESTART_PASSED`. These checks do not replace a two-device SharePlay session test.
 
 Debug argument `--settings-smoke` opens the settings popover; combine it with `--rack-demo` to verify two confirmed holds and `DIE_HOLD_SOUND` playback calls.
+
+
+### SharePlay connection feedback
+
+The SharePlay icon beside settings opens a compact connection popover. It explains installing the same build and connecting over FaceTime or nearby sharing first. `GroupStateObserver` enables the start action only when sharing is available; `activate()` failures are displayed instead of silently returning to the game. An unanswered activation gets a retry message after 20 seconds.
+
+Connection state and participant count come from `GroupSession`, independently of the hot-seat selector. The popover distinguishes starting, waiting for another participant, connected, and ended sessions, and displays session/game-join errors. The toolbar icon turns blue while connected and orange when attention is needed, without changing the bottom panel height. Leaving affects only the local participant. Hot-seat must be Off before starting SharePlay and is disabled while a session is active; incoming sessions also turn it off.
+
+`--shareplay-status-smoke` opens the connection popover in Simulator. State tests cover activation failure, late responses, session replacement, and participant departure; these do not establish two-device network success.

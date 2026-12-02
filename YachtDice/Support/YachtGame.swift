@@ -14,6 +14,7 @@ internal import Spatial
 final class YachtGame {
     static let maximumRollCount = 3
 
+    let sharePlay = SharePlayStatus()
     let tabletopGame: TabletopGame
     let root = Entity()
     let dice: [Die]
@@ -121,7 +122,11 @@ final class YachtGame {
             for await session in YachtDiceActivity.sessions() {
                 guard let self else { return }
                 self.cancelForSceneChange()
+                // An incoming network session must never show simulated players.
+                self.hotSeatPlayerCount = 1
+                self.sharePlay.observe(session)
                 self.tabletopGame.coordinateWithSession(session)
+                self.refresh()
             }
         }
     }
@@ -794,7 +799,9 @@ private final class TableObserver: TabletopGame.Observer, TabletopGame.Multiplay
         game?.refresh()
     }
 
-    func didRejectPlayer(_ playerID: PlayerIdentifier, reason: any Error) {}
+    func didRejectPlayer(_ playerID: PlayerIdentifier, reason: any Error) {
+        game?.sharePlay.reportRejectedPlayer(reason)
+    }
 
     // After joining someone else's game, take a free seat at their table.
     func joinAccepted() {
@@ -803,6 +810,7 @@ private final class TableObserver: TabletopGame.Observer, TabletopGame.Multiplay
     }
 
     func multiplayerSessionFailed(reason: any Error) {
+        game?.sharePlay.reportGameFailure(reason)
         game?.refresh()
     }
 }

@@ -129,7 +129,7 @@ struct ContentView: View {
         ) {
             HotSeatTestView(
                 playerCount: game.hotSeatPlayerCount,
-                isEnabled: !game.isRolling,
+                isEnabled: !game.isRolling && !game.sharePlay.hasSession && !game.sharePlay.isStarting,
                 onSelect: { count in
                     pickedSeat = nil
                     game.setHotSeatPlayerCount(count)

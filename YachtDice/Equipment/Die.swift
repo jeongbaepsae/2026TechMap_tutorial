@@ -5,6 +5,7 @@ Abstract:
 An object that represents a die and functions for different dice types.
 */
 import UIKit
+import Foundation
 import RealityKit
 import TabletopKit
 import RealityKitContent
@@ -18,6 +19,9 @@ extension EquipmentIdentifier {
 final class Die: EntityEquipment {
     let entity: Entity
     let id: EquipmentIdentifier
+    // Reuse the short dice clatter already used inside the cup. Load it once.
+    private static let holdSound = try? AudioFileResource.load(named: "cup-rattle.wav", in: .main)
+    private var originalMaterials: [(Entity, ModelComponent)] = []
     let initialState: RawValueState
 
     let tossableRepresentation: TossableRepresentation
@@ -30,8 +34,8 @@ final class Die: EntityEquipment {
         representation: TossableRepresentation,
         faceMap: any TossableFaceMap
     ) {
-        let spacing: Double = 0.06
-        let startX: Double = -0.15
+        let spacing: Double = 0.028
+        let startX: Double = -0.084
         let initialPose = TableVisualState.Pose2D(
             position: .init(
                 x: startX + Double(index) * spacing,
@@ -46,6 +50,9 @@ final class Die: EntityEquipment {
             in: realityKitContentBundle
         )
         addShadowRecursive(entity: entity)
+        entity.generateCollisionShapes(recursive: true)
+        entity.components.set(InputTargetComponent())
+        entity.components.set(HoverEffectComponent())
 
         id = .diceID(index)
         initialState = .init(
@@ -57,6 +64,7 @@ final class Die: EntityEquipment {
         tossableRepresentation = representation
         faceType = type(of: initialFace)
         self.faceMap = faceMap
+        captureMaterials(in: entity)
     }
 
     func restingOrientation(state: RawValueState) -> Rotation3D {
@@ -79,46 +87,42 @@ final class Die: EntityEquipment {
         return score
     }
 
-    func setHeldAppearance(_ isHeld: Bool) {
-        updateMaterials(
-            in: entity,
-            tint: isHeld ? .systemBlue : .white
-        )
+    func playHoldSound() {
+        guard entity.scene != nil, let sound = Self.holdSound else { return }
+        entity.playAudio(sound)
+        #if DEBUG
+        FileHandle.standardOutput.write(Data("DIE_HOLD_SOUND \(id.rawValue)\n".utf8))
+        #endif
     }
 
-    private func updateMaterials(
-        in entity: Entity,
-        tint: UIColor
-    ) {
-        if var modelComponent = entity.components[ModelComponent.self] {
-            modelComponent.materials = modelComponent.materials.map { material in
-                guard var pbrMaterial = material as? PhysicallyBasedMaterial else {
-                    return material
+    func setHeldAppearance(_ isHeld: Bool) {
+        for (entity, original) in originalMaterials {
+            var component = original
+            if isHeld {
+                component.materials = component.materials.map { material in
+                    guard var pbr = material as? PhysicallyBasedMaterial else { return material }
+                    pbr.baseColor.tint = pbr.baseColor.tint.withAlphaComponent(1).blendedForHold()
+                    return pbr
                 }
-
-                let texture = pbrMaterial.baseColor.texture
-                pbrMaterial.baseColor = PhysicallyBasedMaterial.BaseColor(
-                    tint: tint,
-                    texture: texture
-                )
-
-                return pbrMaterial
             }
-
-            entity.components.set(modelComponent)
+            entity.components.set(component)
         }
+    }
 
-        for child in entity.children {
-            updateMaterials(in: child, tint: tint)
-        }
+    private func captureMaterials(in entity: Entity) {
+        if let model = entity.components[ModelComponent.self] { originalMaterials.append((entity, model)) }
+        for child in entity.children { captureMaterials(in: child) }
+    }
+}
+
+private extension UIColor {
+    func blendedForHold() -> UIColor {
+        var r: CGFloat = 0, g: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
+        getRed(&r, green: &g, blue: &b, alpha: &a)
+        return UIColor(red: r * 0.55, green: g * 0.65 + 0.15, blue: b * 0.65 + 0.35, alpha: a)
     }
 }
 
 func cubeDie(index: Int, height: Float = 0.02) -> Die {
-    Die(
-        index: index,
-        entityName: "dice/D6",
-        representation: TossableRepresentation.cube(height: height),
-        faceMap: cubeFaceMap
-    )
+    Die(index: index, entityName: "dice/D6", representation: .cube(height: height), faceMap: cubeFaceMap)
 }

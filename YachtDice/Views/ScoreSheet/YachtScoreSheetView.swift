@@ -18,10 +18,12 @@ struct YachtScoreSheetView: View {
     // Shown as a tappable bar when more than one player is seated.
     var players: [ScoreSheetPlayer] = []
     var isGameFinished: Bool
-    var finishMessage: String
+    var onShowResult: () -> Void = {}
     var onSelectPlayer: (Int) -> Void = { _ in }
     let onSelectCategory: (YachtCategory) -> Void
     let onStartNewGame: () -> Void
+
+    @State private var showingRestartConfirmation = false
 
     private var upperCategories: [YachtCategory] {
         YachtCategory.allCases.filter { $0.section == .upper }
@@ -38,6 +40,18 @@ struct YachtScoreSheetView: View {
             }
 
             header
+            if showingRestartConfirmation {
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("현재 점수와 주사위를 초기화할까요?").font(.subheadline)
+                    HStack {
+                        Button("계속하기") { showingRestartConfirmation = false }
+                        Button("새 게임 시작", role: .destructive) {
+                            showingRestartConfirmation = false
+                            onStartNewGame()
+                        }
+                    }
+                }
+            }
 
             HStack(alignment: .top, spacing: 20) {
                 numbersSection
@@ -59,9 +73,6 @@ struct YachtScoreSheetView: View {
 
             totalSection
 
-            if isGameFinished {
-                gameFinishedSection
-            }
         }
         .padding(20)
         .frame(width: 680)
@@ -116,6 +127,19 @@ struct YachtScoreSheetView: View {
                 .fontWeight(.semibold)
                 .monospacedDigit()
                 .foregroundStyle(.secondary)
+
+            if isGameFinished {
+                Button("결과 보기", systemImage: "trophy") { onShowResult() }
+            }
+            Button {
+                if isGameFinished {
+                    onStartNewGame()
+                } else {
+                    showingRestartConfirmation = true
+                }
+            } label: {
+                Label("New Game", systemImage: "arrow.counterclockwise")
+            }
         }
     }
 
@@ -170,29 +194,4 @@ struct YachtScoreSheetView: View {
         }
     }
 
-    private var gameFinishedSection: some View {
-        VStack(spacing: 12) {
-            Label(
-                "Game Complete",
-                systemImage: "flag.checkered"
-            )
-            .font(.headline)
-
-            Text(finishMessage)
-                .font(.title3)
-                .fontWeight(.bold)
-                .monospacedDigit()
-
-            Button {
-                onStartNewGame()
-            } label: {
-                Label(
-                    "Start New Game",
-                    systemImage: "arrow.counterclockwise"
-                )
-            }
-        }
-        .frame(maxWidth: .infinity)
-        .padding(.top, 4)
-    }
 }

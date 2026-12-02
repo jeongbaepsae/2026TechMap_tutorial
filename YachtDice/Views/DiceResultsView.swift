@@ -9,60 +9,32 @@ struct DiceResultsView: View {
     let maximumRollCount: Int
     let isRolling: Bool
     let isGameFinished: Bool
-    // Whose turn it is, shown in multiplayer games.
     var turnTitle: String? = nil
     let onTapDie: (Int) -> Void
 
     private let diceCount = 5
 
     var body: some View {
-        VStack(spacing: 16) {
+        VStack(spacing: 8) {
             header
             diceRow
-            Divider()
             footer
         }
-        .padding(20)
-        .frame(width: 420)
-        .glassBackgroundEffect()
+
     }
 
     private var header: some View {
-        HStack {
-            Text("Dice")
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
+            Text("주사위")
                 .font(.headline)
-
-            if let turnTitle {
-                Text(turnTitle)
-                    .font(.subheadline)
-                    .fontWeight(.semibold)
-                    .foregroundStyle(Color.accentColor)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.8)
-            }
-
-            Spacer()
-
-            ShareLink(
-                item: YachtDiceActivity(),
-                preview: SharePreview("Yacht Dice")
-            ) {
-                // Icon only once a turn label is showing, so the header stays on one line.
-                if turnTitle == nil {
-                    Label("SharePlay", systemImage: "shareplay")
-                        .lineLimit(1)
-                } else {
-                    Image(systemName: "shareplay")
-                        .accessibilityLabel("SharePlay")
-                }
-            }
-            .font(.subheadline)
-
-            Text("Roll \(rollCount) / \(maximumRollCount)")
-                .font(.subheadline)
-                .fontWeight(.semibold)
-                .monospacedDigit()
+                .fixedSize()
+            Spacer(minLength: 16)
+            Text("주사위를 눌러 선택, 해제할 수 있습니다.")
+                .font(.caption)
                 .foregroundStyle(.secondary)
+                .lineLimit(1)
+                .minimumScaleFactor(0.85)
+                .multilineTextAlignment(.trailing)
         }
     }
 
@@ -75,28 +47,29 @@ struct DiceResultsView: View {
     }
 
     private var footer: some View {
-        VStack(spacing: 10) {
-            HStack {
-                Text("Total")
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-
-                Spacer()
-
-                Text(totalScoreText)
-                    .font(.title3)
-                    .fontWeight(.bold)
-                    .monospacedDigit()
+        HStack(spacing: 8) {
+            if let turnTitle {
+                Text(turnTitle)
+                    .font(.caption.weight(.semibold))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
             }
+            Text("굴림 \(rollCount) / \(maximumRollCount)")
+                .font(.caption)
+                .monospacedDigit()
+                .foregroundStyle(.secondary)
+                .fixedSize()
 
-            if shouldShowScoreGuide {
-                Label(
-                    "Choose a score category",
-                    systemImage: "list.bullet.clipboard"
-                )
+            Spacer(minLength: 4)
+
+            Text("합계")
                 .font(.caption)
                 .foregroundStyle(.secondary)
-            }
+                .fixedSize()
+            Text(totalScoreText)
+                .font(.title3.bold())
+                .monospacedDigit()
+                .fixedSize()
         }
     }
 
@@ -119,9 +92,11 @@ struct DiceResultsView: View {
                 }
             }
             .frame(width: 56, height: 56)
-            .contentShape(.rect)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(YachtTileButtonStyle(
+            fill: isHeld ? Color.accentColor.opacity(0.16) : Color.white.opacity(0.08),
+            border: isHeld ? Color.accentColor.opacity(0.7) : Color.white.opacity(0.16)
+        ))
         .disabled(
             !canSelectDice ||
             value == nil ||
@@ -143,7 +118,7 @@ struct DiceResultsView: View {
             .foregroundStyle(.white)
             .padding(5)
             .background(Color.accentColor, in: Circle())
-            .offset(x: 4, y: -4)
+            .padding(3)
     }
 
     private var totalScoreText: String {
@@ -153,10 +128,6 @@ struct DiceResultsView: View {
         }
 
         return String(totalScore)
-    }
-
-    private var shouldShowScoreGuide: Bool {
-        rollCount >= maximumRollCount && !isGameFinished
     }
 
     private func dieValue(at index: Int) -> Int? {

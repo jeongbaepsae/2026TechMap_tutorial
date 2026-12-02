@@ -10,7 +10,18 @@
 		ECB88BF42E1DF4330024F826 /* RealityKitContent in Frameworks */ = {isa = PBXBuildFile; productRef = F0F9A4B92E032A570087357E /* RealityKitContent */; };
 /* End PBXBuildFile section */
 
+/* Begin PBXContainerItemProxy section */
+		A91D0000000000000000000A /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = F0F9A4AC2E032A570087357E /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = F0F9A4B32E032A570087357E;
+			remoteInfo = YachtDice;
+		};
+/* End PBXContainerItemProxy section */
+
 /* Begin PBXFileReference section */
+		A91D00000000000000000001 /* YachtDiceTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = YachtDiceTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		F0F9A4B42E032A570087357E /* YachtDice.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = YachtDice.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		F0F9A4B82E032A570087357E /* RealityKitContent */ = {isa = PBXFileReference; lastKnownFileType = wrapper; path = RealityKitContent; sourceTree = "<group>"; };
 /* End PBXFileReference section */
@@ -20,13 +31,17 @@
 			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
 			membershipExceptions = (
 				Info.plist,
-				YachtDice.entitlements,
 			);
 			target = F0F9A4B32E032A570087357E /* YachtDice */;
 		};
 /* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
+		A91D00000000000000000002 /* YachtDiceTests */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = YachtDiceTests;
+			sourceTree = "<group>";
+		};
 		F0F9A4B62E032A570087357E /* YachtDice */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
 			exceptions = (
@@ -38,6 +53,13 @@
 /* End PBXFileSystemSynchronizedRootGroup section */
 
 /* Begin PBXFrameworksBuildPhase section */
+		A91D00000000000000000005 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		F0F9A4B12E032A570087357E /* Frameworks */ = {
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
@@ -59,6 +81,7 @@
 		F0F9A4AB2E032A570087357E = {
 			isa = PBXGroup;
 			children = (
+				A91D00000000000000000002 /* YachtDiceTests */,
 				F0F9A4B62E032A570087357E /* YachtDice */,
 				F0F9A4B72E032A570087357E /* Packages */,
 				ECB88BF32E1DF3830024F826 /* Frameworks */,
@@ -70,6 +93,7 @@
 			isa = PBXGroup;
 			children = (
 				F0F9A4B42E032A570087357E /* YachtDice.app */,
+				A91D00000000000000000001 /* YachtDiceTests.xctest */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -85,6 +109,27 @@
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
+		A91D00000000000000000003 /* YachtDiceTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = A91D00000000000000000007 /* Build configuration list for PBXNativeTarget "YachtDiceTests" */;
+			buildPhases = (
+				A91D00000000000000000004 /* Sources */,
+				A91D00000000000000000005 /* Frameworks */,
+				A91D00000000000000000006 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				A91D0000000000000000000B /* PBXTargetDependency */,
+			);
+			fileSystemSynchronizedGroups = (
+				A91D00000000000000000002 /* YachtDiceTests */,
+			);
+			name = YachtDiceTests;
+			productName = YachtDiceTests;
+			productReference = A91D00000000000000000001 /* YachtDiceTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
 		F0F9A4B32E032A570087357E /* YachtDice */ = {
 			isa = PBXNativeTarget;
 			buildConfigurationList = F0F9A4C32E032A580087357E /* Build configuration list for PBXNativeTarget "YachtDice" */;
@@ -137,12 +182,20 @@
 			projectDirPath = "";
 			projectRoot = "";
 			targets = (
+				A91D00000000000000000003 /* YachtDiceTests */,
 				F0F9A4B32E032A570087357E /* YachtDice */,
 			);
 		};
 /* End PBXProject section */
 
 /* Begin PBXResourcesBuildPhase section */
+		A91D00000000000000000006 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		F0F9A4B22E032A570087357E /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
@@ -153,6 +206,13 @@
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
+		A91D00000000000000000004 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		F0F9A4B02E032A570087357E /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
@@ -162,7 +222,57 @@
 		};
 /* End PBXSourcesBuildPhase section */
 
+/* Begin PBXTargetDependency section */
+		A91D0000000000000000000B /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = F0F9A4B32E032A570087357E /* YachtDice */;
+			targetProxy = A91D0000000000000000000A /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
 /* Begin XCBuildConfiguration section */
+		A91D00000000000000000008 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_STYLE = Automatic;
+				DEVELOPMENT_TEAM = 6547C68J2J;
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.example.yachtdice.tests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SUPPORTED_PLATFORMS = "xros xrsimulator";
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = 7;
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/YachtDice.app/YachtDice";
+			};
+			name = Debug;
+		};
+		A91D00000000000000000009 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_STYLE = Automatic;
+				DEVELOPMENT_TEAM = 6547C68J2J;
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.example.yachtdice.tests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SUPPORTED_PLATFORMS = "xros xrsimulator";
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = 7;
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/YachtDice.app/YachtDice";
+			};
+			name = Release;
+		};
 		F0F9A4C42E032A580087357E /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
@@ -171,7 +281,7 @@
 				CODE_SIGN_ENTITLEMENTS = YachtDice/YachtDice.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
-				DEVELOPMENT_TEAM = "";
+				DEVELOPMENT_TEAM = 6547C68J2J;
 				ENABLE_PREVIEWS = YES;
 				ENABLE_USER_SCRIPT_SANDBOXING = YES;
 				GENERATE_INFOPLIST_FILE = YES;
@@ -203,7 +313,7 @@
 				CODE_SIGN_ENTITLEMENTS = YachtDice/YachtDice.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
-				DEVELOPMENT_TEAM = "";
+				DEVELOPMENT_TEAM = 6547C68J2J;
 				ENABLE_PREVIEWS = YES;
 				ENABLE_USER_SCRIPT_SANDBOXING = YES;
 				GENERATE_INFOPLIST_FILE = YES;
@@ -349,6 +459,15 @@
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
+		A91D00000000000000000007 /* Build configuration list for PBXNativeTarget "YachtDiceTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				A91D00000000000000000008 /* Debug */,
+				A91D00000000000000000009 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
 		F0F9A4AF2E032A570087357E /* Build configuration list for PBXProject "YachtDice" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (

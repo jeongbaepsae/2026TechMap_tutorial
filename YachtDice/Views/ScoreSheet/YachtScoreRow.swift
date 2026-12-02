@@ -35,7 +35,7 @@ struct YachtScoreRow: View {
         .frame(height: 38)
         .background(
             .regularMaterial,
-            in: RoundedRectangle(cornerRadius: 10)
+            in: RoundedRectangle(cornerRadius: 12)
         )
         .accessibilityElement(children: .combine)
         .accessibilityLabel(accessibilityLabel(for: entry))
@@ -60,24 +60,11 @@ struct YachtScoreRow: View {
             }
             .padding(.horizontal, 10)
             .frame(height: 38)
-            .contentShape(.rect)
         }
-        .buttonStyle(.plain)
-        .background(
-            canCommitScore
-                ? Color.accentColor.opacity(0.12)
-                : Color.clear,
-            in: RoundedRectangle(cornerRadius: 10)
-        )
-        .overlay {
-            RoundedRectangle(cornerRadius: 10)
-                .stroke(
-                    canCommitScore
-                        ? Color.accentColor.opacity(0.5)
-                        : Color.secondary.opacity(0.15),
-                    lineWidth: 1
-                )
-        }
+        .buttonStyle(YachtTileButtonStyle(
+            fill: canCommitScore ? Color.accentColor.opacity(0.12) : Color.clear,
+            border: canCommitScore ? Color.accentColor.opacity(0.5) : Color.secondary.opacity(0.15)
+        ))
         .disabled(!canCommitScore)
     }
 

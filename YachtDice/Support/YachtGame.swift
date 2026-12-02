@@ -44,6 +44,7 @@ final class YachtGame {
 
     // A local copy of the shared table state, refreshed whenever it changes.
     // Change it only through the custom actions in YachtSharedState.swift.
+    private(set) var completedResult: YachtGameResult?
     private(set) var scoreSheets: [Int: YachtScoreSheet] = [:]
     private(set) var lastRollResults: [Int] = []
     private(set) var heldDieIndices: Set<Int> = []
@@ -69,10 +70,12 @@ final class YachtGame {
 
     @ObservationIgnored private var tableObserver: TableObserver?
     @ObservationIgnored private var sharePlayTask: Task<Void, Never>?
+    @ObservationIgnored private let playHoldFeedback: (Die) -> Void
     @ObservationIgnored private var appliedHeldMask: Set<Int> = []
 
     @MainActor
-    init() {
+    init(playHoldFeedback: @escaping (Die) -> Void = { $0.playHoldSound() }) {
+        self.playHoldFeedback = playHoldFeedback
         root.name = "Yacht game root"
 
         let tabletop = RoundTabletop()
@@ -350,11 +353,23 @@ final class YachtGame {
         return true
     }
 
-    func startNewGame() {
-        guard !isResetting, let firstSeat = occupiedSeats.first ?? localSeat else { return }
+    var canStartNewGame: Bool {
+        !isResetting && (occupiedSeats.first ?? localSeat) != nil
+    }
+
+    @discardableResult
+    func startNewGame() -> Bool {
+        guard canStartNewGame, let firstSeat = occupiedSeats.first ?? localSeat else { return false }
         isResetting = true
         invalidateLocalRoll()
+        // Close the old result immediately. Keep the input lock until TabletopKit
+        // processes the shared reset, even if its render loop resumes a frame later.
+        completedResult = nil
         tabletopGame.addAction(NewGameAction(firstSeat: firstSeat))
+        return true
+    }
+
+    func finishRestartRequest() {
         isResetting = false
     }
 
@@ -443,10 +458,43 @@ final class YachtGame {
             sheets[seat] = Self.scoreSheet(seat: seat, in: snapshot, diceCount: dice.count)
         }
         scoreSheets = sheets
+        updateCompletedResult()
         if let generation = localRollGeneration {
             let submitting = generation == sharedGeneration + 1 && sharedRollingSeat == nil
             let acquired = generation == sharedGeneration && sharedRollingSeat == localRollSeat
             if localRollSeat != turnSeat || (!submitting && !acquired) { invalidateLocalRoll() }
+        }
+    }
+
+    private func updateCompletedResult() {
+        guard !isResetting else { return }
+        // A rollback or shared restart invalidates the result; a player leaving
+        // does not change the already-recorded final ranking.
+        if let result = completedResult,
+           !result.standings.allSatisfy({ scoreSheet(forSeat: $0.seat).isComplete && scoreSheet(forSeat: $0.seat).totalScore == $0.score }) {
+            completedResult = nil
+        }
+        if completedResult == nil && isGameFinished {
+            completedResult = YachtGameResult(
+                scores: occupiedSeats.map {
+                    .init(seat: $0, name: "Player \($0 + 1)", total: scoreSheet(forSeat: $0).totalScore)
+                },
+                localSeat: isHotSeat ? nil : localSeat
+            )
+        } else if !isHotSeat, let localSeat {
+            completedResult?.localSeat = localSeat
+        }
+    }
+
+    func confirmedHold(_ action: ToggleHoldAction, oldSnapshot: TableSnapshot, newSnapshot: TableSnapshot) {
+        guard dice.indices.contains(action.dieIndex) else { return }
+        let bit: Int64 = 1 << action.dieIndex
+        let before = oldSnapshot.counter(matching: YachtCounters.heldMask)?.value ?? 0
+        let after = newSnapshot.counter(matching: YachtCounters.heldMask)?.value ?? 0
+        // Only a confirmed 0 -> 1 transition produces sound, never release,
+        // snapshot refresh, rollback, or the optimistic pending callback.
+        if before & bit == 0 && after & bit != 0 {
+            playHoldFeedback(dice[action.dieIndex])
         }
     }
 
@@ -678,7 +726,7 @@ final class YachtGame {
         case .idle:
             if isRolling { return "주사위가 멈출 때까지 기다려 주세요." }
             if rollCount >= Self.maximumRollCount || rollableDice.isEmpty { return "점수판에서 기록할 항목을 선택하세요." }
-            return "통을 잡으면 보관하지 않은 주사위가 통에 담깁니다."
+            return "통을 잡아 흔들어 주사위를 섞어보세요"
         }
     }
 
@@ -701,10 +749,15 @@ private final class TableObserver: TabletopGame.Observer, TabletopGame.Multiplay
     weak var game: YachtGame?
 
     func actionIsPending(_ action: some TabletopAction, oldSnapshot: TableSnapshot, newSnapshot: TableSnapshot) {
+        if NewGameAction(from: action) != nil { game?.finishRestartRequest() }
         game?.refresh(from: newSnapshot)
     }
 
     func actionWasConfirmed(_ action: some TabletopAction, oldSnapshot: TableSnapshot, newSnapshot: TableSnapshot) {
+        if let hold = ToggleHoldAction(from: action) {
+            game?.confirmedHold(hold, oldSnapshot: oldSnapshot, newSnapshot: newSnapshot)
+        }
+        if NewGameAction(from: action) != nil { game?.finishRestartRequest() }
         game?.refresh(from: newSnapshot)
         #if DEBUG
         if FinishRollAction(from: action) != nil, let game {
@@ -714,6 +767,7 @@ private final class TableObserver: TabletopGame.Observer, TabletopGame.Multiplay
     }
 
     func actionWasRolledBack(_ action: some TabletopAction, snapshot: TableSnapshot) {
+        if NewGameAction(from: action) != nil { game?.finishRestartRequest() }
         if let hold = ToggleHoldAction(from: action) { game?.discardHoldChange(seat: hold.seat) }
         if let start = BeginRollAction(from: action) {
             game?.discardRollStart(seat: start.seat, generation: start.generation)
@@ -722,6 +776,10 @@ private final class TableObserver: TabletopGame.Observer, TabletopGame.Multiplay
     }
 
     func actionWasDiscarded(_ action: some TabletopAction) {
+        if NewGameAction(from: action) != nil {
+            game?.finishRestartRequest()
+            game?.refresh()
+        }
         if let hold = ToggleHoldAction(from: action) { game?.discardHoldChange(seat: hold.seat) }
         if let start = BeginRollAction(from: action) {
             game?.discardRollStart(seat: start.seat, generation: start.generation)

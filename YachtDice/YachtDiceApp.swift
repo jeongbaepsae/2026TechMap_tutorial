@@ -32,6 +32,13 @@ struct YachtDiceApp: App {
         .defaultLaunchBehavior(.suppressed)
         .restorationBehavior(.disabled)
 
+        WindowGroup("게임 결과", id: GameWindow.resultID, for: String.self) { _ in
+            GameResultView().environment(game)
+        } defaultValue: { GameWindow.resultValue }
+        .windowResizability(.contentSize)
+        .defaultLaunchBehavior(.suppressed)
+        .restorationBehavior(.disabled)
+
         ImmersiveSpace(id: "HandTable") {
             HandTableView().environment(game)
         }

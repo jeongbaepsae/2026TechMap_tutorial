@@ -1,61 +1,71 @@
 import SwiftUI
 
-/// Embedded in the result panel; technical tracking diagnostics stay out of play.
+/// Compact instruction row; hand controls and errors live in the settings popover.
 struct CupControlsView: View {
     @Environment(YachtGame.self) private var game
-    @Environment(\.openImmersiveSpace) private var openImmersiveSpace
-    @Environment(\.dismissImmersiveSpace) private var dismissImmersiveSpace
+    @State private var showingSettings = false
 
     var body: some View {
-        VStack(spacing: 10) {
+        VStack(spacing: 6) {
             HStack(spacing: 12) {
-                Button {
-                    Task { @MainActor in
-                        guard !game.immersiveTransitioning else { return }
-                        game.immersiveTransitioning = true
-                        game.handInputIssue = nil
-                        game.cancelForSceneChange()
-                        if game.immersiveActive {
-                            await dismissImmersiveSpace()
-                            game.immersiveActive = false
-                        } else {
-                            switch await openImmersiveSpace(id: "HandTable") {
-                            case .opened: game.immersiveActive = true
-                            case .userCancelled: break
-                            case .error: game.handInputIssue = "손 사용을 켜지 못했어요. 다시 시도해 주세요."
-                            @unknown default: game.handInputIssue = "손 사용을 켜지 못했어요. 다시 시도해 주세요."
-                            }
-                        }
-                        game.immersiveTransitioning = false
-                    }
-                } label: {
-                    Label(game.immersiveActive ? "손 사용 끄기" : "손으로 잡기", systemImage: "hand.raised.fill")
-                        .frame(maxWidth: .infinity)
-                }
-                .buttonStyle(.bordered)
-                .buttonBorderShape(.roundedRectangle(radius: 12))
-                .disabled(game.immersiveTransitioning || game.isRolling)
-            }
-            if game.cupPhase == .shaking || game.cupPhase == .ready {
+                Text(game.cupInstruction)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(2, reservesSpace: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+
                 HStack(spacing: 8) {
-                    ForEach(0..<CupMotionTracker.requiredShakes, id: \.self) { index in
-                        Capsule()
-                            .fill(index < game.cupShakeCount ? Color.blue : Color.secondary.opacity(0.25))
-                            .frame(height: 5)
+                    ShareLink(
+                        item: YachtDiceActivity(),
+                        preview: SharePreview("Yacht Dice", image: Image("SharePlayIcon"), icon: Image("SharePlayIcon"))
+                    ) {
+                        Image(systemName: "shareplay")
+                            .font(.title3)
+                            .foregroundStyle(Color.primary)
+                            .frame(width: 44, height: 44)
+                    }
+                    .buttonStyle(YachtTileButtonStyle(fill: Color.primary.opacity(0.08), border: .clear))
+                    .accessibilityLabel("SharePlay")
+                    .accessibilityIdentifier("game.sharePlay")
+
+                    Button { showingSettings.toggle() } label: {
+                        Image(systemName: "gearshape.fill")
+                            .font(.title3)
+                            .foregroundStyle(game.handInputIssue == nil ? Color.primary : Color.orange)
+                            .frame(width: 44, height: 44)
+                            .overlay(alignment: .topTrailing) {
+                                if game.handInputIssue != nil {
+                                    Circle().fill(.orange).frame(width: 7, height: 7).padding(5)
+                                }
+                            }
+                    }
+                    .buttonStyle(YachtTileButtonStyle(fill: Color.primary.opacity(0.08), border: .clear))
+                    .accessibilityLabel("설정")
+                    .accessibilityHint(game.handInputIssue == nil ? "손으로 잡기 설정" : "손 사용에 확인이 필요합니다")
+                    .accessibilityIdentifier("game.settings")
+                    .popover(isPresented: $showingSettings) {
+                        GameSettingsView().environment(game)
                     }
                 }
-                .accessibilityElement(children: .ignore)
-                .accessibilityLabel("흔들기 \(game.cupShakeCount) / \(CupMotionTracker.requiredShakes)")
             }
-            Text(game.cupInstruction)
-                .font(.caption).foregroundStyle(.secondary)
-                .multilineTextAlignment(.center)
-                .fixedSize(horizontal: false, vertical: true)
-            if let issue = game.handInputIssue {
-                Label(issue, systemImage: "exclamationmark.circle")
-                    .font(.caption).foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
+            HStack(spacing: 8) {
+                ForEach(0..<CupMotionTracker.requiredShakes, id: \.self) { index in
+                    Capsule()
+                        .fill(index < game.cupShakeCount ? Color.accentColor : Color.secondary.opacity(0.25))
+                        .frame(height: 4)
+                }
             }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("흔들기 \(game.cupShakeCount) / \(CupMotionTracker.requiredShakes)")
+        }
+        .task {
+            #if DEBUG
+            if ProcessInfo.processInfo.arguments.contains("--settings-smoke") {
+                try? await Task.sleep(for: .seconds(2))
+                guard !Task.isCancelled else { return }
+                showingSettings = true
+            }
+            #endif
         }
     }
 }

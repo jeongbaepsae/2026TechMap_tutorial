@@ -16,6 +16,7 @@ struct ContentView: View {
     @Environment(\.openImmersiveSpace) private var openImmersiveSpace
     @Environment(\.dismissImmersiveSpace) private var dismissImmersiveSpace
     @Environment(\.dismissWindow) private var dismissWindow
+    @Environment(\.openWindow) private var openWindow
 
     // The player whose sheet is shown. nil follows whoever's turn it is.
     @State private var pickedSeat: Int?
@@ -72,7 +73,7 @@ struct ContentView: View {
                     )
                 },
                 isGameFinished: game.isGameFinished,
-                finishMessage: finishMessage,
+                onShowResult: { showResult() },
                 onSelectPlayer: { seat in
                     pickedSeat = seat == game.turnSeat ? nil : seat
                 },
@@ -88,7 +89,7 @@ struct ContentView: View {
             attachmentAnchor: .scene(.bottomFront),
             contentAlignment: .bottom
         ) {
-            VStack(spacing: 12) {
+            VStack(spacing: 10) {
                 DiceResultsView(
                     results: game.lastRollResults,
                     totalScore: game.lastRollScore,
@@ -106,8 +107,16 @@ struct ContentView: View {
                 Divider()
                 CupControlsView()
             }
-            .padding(20)
-            .frame(width: 460)
+            .padding(.horizontal, 24)
+            .padding(.vertical, 20)
+            .frame(width: 420)
+            .onGeometryChange(for: CGSize.self) { $0.size } action: { size in
+                #if DEBUG
+                if ProcessInfo.processInfo.arguments.contains("--results-smoke") || ProcessInfo.processInfo.arguments.contains("--results-solo-smoke") {
+                    FileHandle.standardOutput.write(Data("RESULTS_PANEL_SIZE \(size)\n".utf8))
+                }
+                #endif
+            }
             .glassBackgroundEffect()
             // Align the panel's bottom to the volume's front-bottom edge.
             // Leave the system move/close controls immediately below it unobstructed.
@@ -128,6 +137,10 @@ struct ContentView: View {
             )
         }
         #endif
+        .onChange(of: game.completedResult?.id, initial: true) { _, resultID in
+            if resultID != nil { showResult() }
+            else { dismissWindow(id: GameWindow.resultID) }
+        }
         .onAppear {
             dismissWindow(id: GameWindow.launchID)
             #if DEBUG
@@ -136,6 +149,11 @@ struct ContentView: View {
         }
         .task {
             #if DEBUG
+            if ProcessInfo.processInfo.arguments.contains("--results-smoke") || ProcessInfo.processInfo.arguments.contains("--results-solo-smoke") {
+                try? await Task.sleep(for: .seconds(1))
+                await ResultsPresentationSmoke.run(game: game)
+                return
+            }
             if ProcessInfo.processInfo.arguments.contains("--shareplay-smoke") {
                 try? await Task.sleep(for: .seconds(1))
                 await SharePlaySmokeTest.run(game: game)
@@ -225,20 +243,10 @@ struct ContentView: View {
         return game.isLocalTurn && !game.isHotSeat ? "Your turn" : "\(game.playerName(forSeat: turnSeat))'s turn"
     }
 
-    private var finishMessage: String {
-        guard game.isMultiplayer else {
-            return "Final Score: \(game.localScoreSheet.totalScore)"
-        }
-        let winners = game.winningSeats
-        let best = winners.first.map { game.scoreSheet(forSeat: $0).totalScore } ?? 0
-        if winners.count > 1 {
-            return "Tie at \(best)!"
-        }
-        if winners.first == game.localSeat && !game.isHotSeat {
-            return "You win with \(best)!"
-        }
-        return "\(winners.first.map { game.playerName(forSeat: $0) } ?? "") wins with \(best)"
+    private func showResult() {
+        openWindow(id: GameWindow.resultID, value: GameWindow.resultValue)
     }
+
 }
 
 #Preview(windowStyle: .volumetric) {

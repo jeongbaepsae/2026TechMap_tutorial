@@ -15,8 +15,7 @@ struct DiceResultsView: View {
     private let diceCount = 5
 
     var body: some View {
-        VStack(spacing: 10) {
-            if let turnTitle { Text(turnTitle).font(.headline) }
+        VStack(spacing: 8) {
             header
             diceRow
             footer
@@ -25,19 +24,17 @@ struct DiceResultsView: View {
     }
 
     private var header: some View {
-        HStack {
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
             Text("주사위")
                 .font(.headline)
-
-            Spacer()
-            ShareLink(item: YachtDiceActivity(), preview: SharePreview("Yacht Dice")) {
-                Image(systemName: "shareplay").accessibilityLabel("SharePlay")
-            }
-            Text("굴림 \(rollCount) / \(maximumRollCount)")
-                .font(.subheadline)
-                .fontWeight(.semibold)
-                .monospacedDigit()
+                .fixedSize()
+            Spacer(minLength: 16)
+            Text("주사위를 눌러 선택, 해제할 수 있습니다.")
+                .font(.caption)
                 .foregroundStyle(.secondary)
+                .lineLimit(1)
+                .minimumScaleFactor(0.85)
+                .multilineTextAlignment(.trailing)
         }
     }
 
@@ -50,32 +47,29 @@ struct DiceResultsView: View {
     }
 
     private var footer: some View {
-        VStack(spacing: 10) {
-            HStack {
-                Text("합계")
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-
-                Spacer()
-
-                Text(totalScoreText)
-                    .font(.title3)
-                    .fontWeight(.bold)
-                    .monospacedDigit()
+        HStack(spacing: 8) {
+            if let turnTitle {
+                Text(turnTitle)
+                    .font(.caption.weight(.semibold))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
             }
+            Text("굴림 \(rollCount) / \(maximumRollCount)")
+                .font(.caption)
+                .monospacedDigit()
+                .foregroundStyle(.secondary)
+                .fixedSize()
 
-            if canSelectDice {
-                Text("주사위를 탭하면 고정 · 다시 탭하면 해제")
-                    .font(.caption).foregroundStyle(.secondary)
-            }
-            if shouldShowScoreGuide {
-                Label(
-                    "점수판에서 기록할 항목을 선택하세요",
-                    systemImage: "list.bullet.clipboard"
-                )
+            Spacer(minLength: 4)
+
+            Text("합계")
                 .font(.caption)
                 .foregroundStyle(.secondary)
-            }
+                .fixedSize()
+            Text(totalScoreText)
+                .font(.title3.bold())
+                .monospacedDigit()
+                .fixedSize()
         }
     }
 
@@ -134,10 +128,6 @@ struct DiceResultsView: View {
         }
 
         return String(totalScore)
-    }
-
-    private var shouldShowScoreGuide: Bool {
-        rollCount >= maximumRollCount && !isGameFinished
     }
 
     private func dieValue(at index: Int) -> Int? {

@@ -5,6 +5,7 @@ Abstract:
 An object that represents a die and functions for different dice types.
 */
 import UIKit
+import Foundation
 import RealityKit
 import TabletopKit
 import RealityKitContent
@@ -18,6 +19,8 @@ extension EquipmentIdentifier {
 final class Die: EntityEquipment {
     let entity: Entity
     let id: EquipmentIdentifier
+    // Reuse the short dice clatter already used inside the cup. Load it once.
+    private static let holdSound = try? AudioFileResource.load(named: "cup-rattle.wav", in: .main)
     private var originalMaterials: [(Entity, ModelComponent)] = []
     let initialState: RawValueState
 
@@ -82,6 +85,14 @@ final class Die: EntityEquipment {
         }
 
         return score
+    }
+
+    func playHoldSound() {
+        guard entity.scene != nil, let sound = Self.holdSound else { return }
+        entity.playAudio(sound)
+        #if DEBUG
+        FileHandle.standardOutput.write(Data("DIE_HOLD_SOUND \(id.rawValue)\n".utf8))
+        #endif
     }
 
     func setHeldAppearance(_ isHeld: Bool) {

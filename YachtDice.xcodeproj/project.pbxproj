@@ -31,7 +31,6 @@
 			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
 			membershipExceptions = (
 				Info.plist,
-				YachtDice.entitlements,
 			);
 			target = F0F9A4B32E032A570087357E /* YachtDice */;
 		};

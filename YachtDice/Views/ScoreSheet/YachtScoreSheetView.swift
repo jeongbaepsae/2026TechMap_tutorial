@@ -18,7 +18,7 @@ struct YachtScoreSheetView: View {
     // Shown as a tappable bar when more than one player is seated.
     var players: [ScoreSheetPlayer] = []
     var isGameFinished: Bool
-    var finishMessage: String
+    var onShowResult: () -> Void = {}
     var onSelectPlayer: (Int) -> Void = { _ in }
     let onSelectCategory: (YachtCategory) -> Void
     let onStartNewGame: () -> Void
@@ -73,9 +73,6 @@ struct YachtScoreSheetView: View {
 
             totalSection
 
-            if isGameFinished {
-                gameFinishedSection
-            }
         }
         .padding(20)
         .frame(width: 680)
@@ -131,8 +128,11 @@ struct YachtScoreSheetView: View {
                 .monospacedDigit()
                 .foregroundStyle(.secondary)
 
+            if isGameFinished {
+                Button("결과 보기", systemImage: "trophy") { onShowResult() }
+            }
             Button {
-                if scoreSheet.isComplete {
+                if isGameFinished {
                     onStartNewGame()
                 } else {
                     showingRestartConfirmation = true
@@ -194,20 +194,4 @@ struct YachtScoreSheetView: View {
         }
     }
 
-    private var gameFinishedSection: some View {
-        VStack(spacing: 12) {
-            Label(
-                "Game Complete",
-                systemImage: "flag.checkered"
-            )
-            .font(.headline)
-
-            Text(finishMessage)
-                .font(.title3)
-                .fontWeight(.bold)
-                .monospacedDigit()
-        }
-        .frame(maxWidth: .infinity)
-        .padding(.top, 4)
-    }
 }

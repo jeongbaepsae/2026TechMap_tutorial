@@ -5,6 +5,8 @@ enum GameWindow {
     static let launchID = "GameLaunch"
     static let tableID = "GameTable"
     static let tableValue = "main"
+    static let resultID = "GameResult"
+    static let resultValue = "latest"
 }
 
 struct GameLaunchView: View {
